@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Base dark SOC console theme tokens */
+:root {
+  color-scheme: dark;
+}

@@ -1,0 +1,259 @@
+"""SQLite database initialization and helpers for VoidTrace.
+
+Uses Python's built-in sqlite3 module for simplicity and zero extra deps.
+The DB path defaults to voidtrace/data/voidtrace.db and can be overridden via
+the VOIDTRACE_DB_PATH environment variable (e.g. when swapping to another path
+or migrating to PostgreSQL in a production deployment).
+"""
+
+import os
+import sqlite3
+from pathlib import Path
+from typing import Iterator
+from contextlib import contextmanager
+
+from app.models import Event, RiskTimelinePoint, StatsResponse, TopSource
+
+
+DEFAULT_DB_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "voidtrace.db"
+)
+
+
+def get_db_path() -> Path:
+    """Resolve the SQLite file path from env or default repo location."""
+    env_path = os.getenv("VOIDTRACE_DB_PATH")
+    return Path(env_path) if env_path else DEFAULT_DB_PATH
+
+
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
+    """Open a SQLite connection with dict-like Row access and clean close."""
+    db_path = get_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    """Create events, alerts, and blocklist tables if they do not exist."""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS events (
+                id TEXT PRIMARY KEY,
+                timestamp TEXT NOT NULL,
+                src_ip TEXT NOT NULL,
+                dst_ip TEXT NOT NULL,
+                dst_port INTEGER NOT NULL,
+                protocol TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                bytes_in INTEGER NOT NULL,
+                bytes_out INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                username TEXT,
+                payload_snippet TEXT,
+                sim_label TEXT
+            )
+            """
+        )
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                src_ip TEXT NOT NULL,
+                attack_type TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                score_breakdown_json TEXT NOT NULL,
+                mitre_json TEXT NOT NULL,
+                evidence_event_ids_json TEXT NOT NULL,
+                explanation TEXT NOT NULL,
+                recommended_actions_json TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+            """
+        )
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS blocklist (
+                ip TEXT PRIMARY KEY,
+                reason TEXT NOT NULL,
+                alert_id TEXT,
+                blocked_at TEXT NOT NULL
+            )
+            """
+        )
+
+        # Helpful indexes for dashboard queries
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_events_src_ip ON events(src_ip)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts(created_at DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity)"
+        )
+
+
+def insert_event(event: Event) -> None:
+    """Persist a single simulated Event into SQLite."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO events (
+                id, timestamp, src_ip, dst_ip, dst_port, protocol,
+                event_type, bytes_in, bytes_out, status,
+                username, payload_snippet, sim_label
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                event.id,
+                event.timestamp,
+                event.src_ip,
+                event.dst_ip,
+                event.dst_port,
+                event.protocol,
+                event.event_type,
+                event.bytes_in,
+                event.bytes_out,
+                event.status,
+                event.username,
+                event.payload_snippet,
+                event.sim_label,
+            ),
+        )
+
+
+def get_events(limit: int = 100) -> list[Event]:
+    """Return the most recent events ordered newest-first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, timestamp, src_ip, dst_ip, dst_port, protocol,
+                   event_type, bytes_in, bytes_out, status,
+                   username, payload_snippet, sim_label
+            FROM events
+            ORDER BY timestamp DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    return [Event(**dict(row)) for row in rows]
+
+
+def is_ip_blocked(ip: str) -> bool:
+    """Return True if an IP is currently present in the simulated blocklist."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM blocklist WHERE ip = ? LIMIT 1",
+            (ip,),
+        ).fetchone()
+    return row is not None
+
+
+def get_stats_data() -> StatsResponse:
+    """Compute aggregate dashboard metrics from SQLite tables."""
+    with get_connection() as conn:
+        total_events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        total_alerts = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+        open_alerts = conn.execute(
+            "SELECT COUNT(*) FROM alerts WHERE status = 'open'"
+        ).fetchone()[0]
+        blocked_ips = conn.execute("SELECT COUNT(*) FROM blocklist").fetchone()[0]
+
+        severity_counts = {"low": 0, "medium": 0, "high": 0, "critical": 0}
+        for row in conn.execute(
+            "SELECT severity, COUNT(*) AS cnt FROM alerts GROUP BY severity"
+        ).fetchall():
+            if row["severity"] in severity_counts:
+                severity_counts[row["severity"]] = row["cnt"]
+
+        attack_type_counts = {
+            row["attack_type"]: row["cnt"]
+            for row in conn.execute(
+                "SELECT attack_type, COUNT(*) AS cnt FROM alerts "
+                "GROUP BY attack_type ORDER BY cnt DESC"
+            ).fetchall()
+        }
+
+        top_sources = [
+            TopSource(
+                ip=row["src_ip"],
+                alert_count=row["cnt"],
+                max_risk=row["max_risk"],
+            )
+            for row in conn.execute(
+                "SELECT src_ip, COUNT(*) AS cnt, MAX(risk_score) AS max_risk "
+                "FROM alerts GROUP BY src_ip ORDER BY cnt DESC, max_risk DESC LIMIT 5"
+            ).fetchall()
+        ]
+
+        # Group alerts into 1-minute buckets (last 15 active buckets).
+        risk_rows = conn.execute(
+            """
+            SELECT substr(created_at, 1, 16) AS bucket,
+                   AVG(risk_score) AS avg_risk,
+                   MAX(risk_score) AS max_risk
+            FROM alerts
+            GROUP BY bucket
+            ORDER BY bucket DESC
+            LIMIT 15
+            """
+        ).fetchall()
+        risk_timeline = [
+            RiskTimelinePoint(
+                t=f"{row['bucket']}Z",
+                avg_risk=round(float(row["avg_risk"]), 1),
+                max_risk=int(row["max_risk"]),
+            )
+            for row in reversed(risk_rows)
+        ]
+
+        # Group events into 1-minute buckets (last 15 active buckets).
+        epm_rows = conn.execute(
+            """
+            SELECT substr(timestamp, 1, 16) AS bucket, COUNT(*) AS cnt
+            FROM events
+            GROUP BY bucket
+            ORDER BY bucket DESC
+            LIMIT 15
+            """
+        ).fetchall()
+        events_per_minute = [
+            {"t": f"{row['bucket']}Z", "count": int(row["cnt"])}
+            for row in reversed(epm_rows)
+        ]
+
+    return StatsResponse(
+        total_events=total_events,
+        total_alerts=total_alerts,
+        open_alerts=open_alerts,
+        blocked_ips=blocked_ips,
+        severity_counts=severity_counts,
+        attack_type_counts=attack_type_counts,
+        top_sources=top_sources,
+        risk_timeline=risk_timeline,
+        events_per_minute=events_per_minute,
+    )

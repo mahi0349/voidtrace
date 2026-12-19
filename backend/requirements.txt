@@ -1,0 +1,6 @@
+# VoidTrace backend dependencies (Phase 0 scaffold)
+# ML/data libraries (scikit-learn, pandas, numpy) will be added in Phase 2 when detection is implemented.
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+python-dotenv>=1.0.1

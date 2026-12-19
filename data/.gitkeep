@@ -1,0 +1,2 @@
+# Placeholder so the data/ directory stays tracked in git.
+# The local SQLite database (voidtrace.db) is created here at startup.

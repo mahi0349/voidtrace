@@ -1,0 +1,110 @@
+/**
+ * VoidTrace REST API client.
+ * Provides one clean function per endpoint in the API contract.
+ */
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+async function request(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (body && body.detail) {
+        detail = typeof body.detail === 'string'
+          ? body.detail
+          : JSON.stringify(body.detail);
+      }
+    } catch {
+      // Keep status text fallback
+    }
+    throw new Error(detail);
+  }
+
+  return res.json();
+}
+
+/** GET /api/health */
+export function getHealth() {
+  return request('/api/health');
+}
+
+/** POST /api/simulate/start */
+export function startSimulation(scenario = 'normal', intensity = 1) {
+  return request('/api/simulate/start', {
+    method: 'POST',
+    body: JSON.stringify({ scenario, intensity }),
+  });
+}
+
+/** POST /api/simulate/stop */
+export function stopSimulation() {
+  return request('/api/simulate/stop', { method: 'POST' });
+}
+
+/** GET /api/simulate/status */
+export function getSimulationStatus() {
+  return request('/api/simulate/status');
+}
+
+/** GET /api/events?limit=100 */
+export function getEvents(limit = 100) {
+  return request(`/api/events?limit=${encodeURIComponent(limit)}`);
+}
+
+/** GET /api/alerts?severity=&status=&limit= */
+export function getAlerts({ severity = '', status = '', limit = 100 } = {}) {
+  const params = new URLSearchParams();
+  if (severity) params.set('severity', severity);
+  if (status) params.set('status', status);
+  if (limit != null) params.set('limit', String(limit));
+  const qs = params.toString();
+  return request(`/api/alerts${qs ? `?${qs}` : ''}`);
+}
+
+/** GET /api/alerts/{id} */
+export function getAlertById(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}`);
+}
+
+/** POST /api/alerts/{id}/block (simulated containment) */
+export function blockAlert(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/block`, {
+    method: 'POST',
+  });
+}
+
+/** POST /api/alerts/{id}/resolve */
+export function resolveAlert(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/resolve`, {
+    method: 'POST',
+  });
+}
+
+/** GET /api/blocklist */
+export function getBlocklist() {
+  return request('/api/blocklist');
+}
+
+/** DELETE /api/blocklist/{ip} */
+export function unblockIp(ip) {
+  return request(`/api/blocklist/${encodeURIComponent(ip)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** GET /api/stats */
+export function getStats() {
+  return request('/api/stats');
+}
+
+export { API_BASE };
