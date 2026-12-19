@@ -90,6 +90,13 @@ const AlertsTable = memo(function AlertsTable({
                 const isNew = newAlertIds?.has(alert.id);
                 const isSelected = selectedAlertId === alert.id;
 
+                const rowAccent =
+                  alert.severity === 'critical'
+                    ? 'border-l-2 border-l-red-500'
+                    : alert.severity === 'high'
+                      ? 'border-l-2 border-l-orange-400'
+                      : 'border-l-2 border-l-transparent';
+
                 return (
                   <tr
                     key={alert.id}
@@ -103,7 +110,7 @@ const AlertsTable = memo(function AlertsTable({
                         onSelectAlert(alert);
                       }
                     }}
-                    className={`cursor-pointer transition-colors hover:bg-cyan-500/10 ${
+                    className={`cursor-pointer transition-colors hover:bg-cyan-400/[0.07] ${rowAccent} ${
                       isSelected ? 'bg-cyan-500/15' : ''
                     } ${isNew ? 'animate-alert-in' : ''}`}
                   >
@@ -133,8 +140,10 @@ const AlertsTable = memo(function AlertsTable({
                         </span>
                       </div>
                     </td>
-                    <td className="py-2 px-2 font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                      {alert.mitre?.technique_id || '—'}
+                    <td className="py-2.5 px-2 whitespace-nowrap">
+                      <span className="inline-flex rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        {alert.mitre?.technique_id || '—'}
+                      </span>
                     </td>
                     <td className="py-2 px-2 font-mono text-[11px] text-slate-400 whitespace-nowrap">
                       {formatTime(alert.created_at)}

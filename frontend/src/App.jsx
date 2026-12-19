@@ -392,11 +392,12 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col text-slate-100">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-cyan-500/15 bg-[#060b16]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#040812]/85 backdrop-blur-xl">
+        <div className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/35 to-transparent" />
         <div className="mx-auto max-w-[1600px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           {/* Logo & Tagline */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/25 to-sky-600/25 border border-cyan-400/45 flex items-center justify-center cyan-glow">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/25 via-sky-500/20 to-indigo-600/25 border border-cyan-400/45 flex items-center justify-center cyan-glow">
               <svg className="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 2l8 4v6c0 5.2-3.4 9.5-8 10-4.6-.5-8-4.8-8-10V6l8-4z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4" />
@@ -405,10 +406,10 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  Void<span className="text-cyan-400">Trace</span>
+                  Void<span className="bg-gradient-to-r from-cyan-300 to-sky-400 bg-clip-text text-transparent">Trace</span>
                 </h1>
-                <span className="hidden sm:inline-block rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-                  SOC
+                <span className="hidden sm:inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-cyan-300">
+                  SOC Console
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 leading-tight">
@@ -417,32 +418,32 @@ export default function App() {
             </div>
           </div>
 
-          {/* System Status Pill + Live Clock */}
+          {/* System Status Strip + Live Clock */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 rounded-full border border-slate-700/80 bg-[#0a1222] px-3 py-1 text-[11px] font-mono">
+            <div className="flex items-center gap-2.5 rounded-full border border-slate-700/70 bg-[#080f1d]/90 px-3.5 py-1.5 text-[11px] font-mono shadow-inner">
               <span className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${backendOk ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                <span className={`w-2 h-2 rounded-full ${backendOk ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-red-400'}`} />
                 <span className={backendOk ? 'text-emerald-300' : 'text-red-300'}>
-                  {backendOk ? 'Backend OK' : 'Backend Offline'}
+                  {backendOk ? 'API OK' : 'API Offline'}
                 </span>
               </span>
-              <span className="text-slate-600">|</span>
+              <span className="h-3 w-[1px] bg-slate-700/80" />
               <span className="flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    simStatus?.running ? 'bg-cyan-400 animate-pulse' : 'bg-slate-500'
+                    simStatus?.running ? 'bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]' : 'bg-slate-500'
                   }`}
                 />
                 <span className={simStatus?.running ? 'text-cyan-300' : 'text-slate-400'}>
-                  {simStatus?.running ? 'Sim Running' : 'Sim Idle'}
+                  {simStatus?.running ? 'Sim Live' : 'Sim Idle'}
                 </span>
               </span>
-              <span className="text-slate-600">|</span>
+              <span className="h-3 w-[1px] bg-slate-700/80" />
               <span className="flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
                     wsConnected
-                      ? 'bg-emerald-400'
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
                       : wsStatus === 'connecting'
                         ? 'bg-amber-400 animate-pulse'
                         : 'bg-red-400'
@@ -454,7 +455,7 @@ export default function App() {
               </span>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#0a1222] px-3 py-1 font-mono text-xs text-cyan-200 tabular-nums">
+            <div className="rounded-xl border border-slate-700/60 bg-[#080f1d]/90 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 tabular-nums">
               {clock.toLocaleTimeString([], { hour12: false })}
             </div>
           </div>
@@ -475,15 +476,19 @@ export default function App() {
         />
 
         {/* Workspace Tabs */}
-        <div role="tablist" aria-label="Dashboard views" className="flex items-center gap-2 border-b border-slate-800/90 pb-2">
+        <div
+          role="tablist"
+          aria-label="Dashboard views"
+          className="inline-flex items-center gap-1 rounded-xl border border-slate-800/90 bg-[#060c18]/90 p-1"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'dashboard'}
             onClick={() => setActiveTab('dashboard')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === 'dashboard'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/45'
+                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
@@ -497,14 +502,14 @@ export default function App() {
               setActiveTab('incidents');
               refreshAuditAndBlocklist();
             }}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
               activeTab === 'incidents'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/45'
+                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
             Incidents
-            <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+            <span className="rounded-full bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
               {incidents.length}
             </span>
           </button>
@@ -516,14 +521,14 @@ export default function App() {
               setActiveTab('audit');
               refreshAuditAndBlocklist();
             }}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
               activeTab === 'audit'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/45'
+                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
             Audit Log
-            <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+            <span className="rounded-full bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
               {auditLogs.length}
             </span>
           </button>

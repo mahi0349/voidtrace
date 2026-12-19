@@ -80,7 +80,18 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
                       {formatBytes(ev.bytes_out)}
                     </td>
                     <td className={`py-1.5 px-3 text-right uppercase whitespace-nowrap ${statusClass}`}>
-                      {ev.status}
+                      <span className="inline-flex items-center justify-end gap-1.5">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            ev.status === 'blocked'
+                              ? 'bg-red-400'
+                              : ev.status === 'fail'
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400'
+                          }`}
+                        />
+                        {ev.status}
+                      </span>
                     </td>
                   </tr>
                 );

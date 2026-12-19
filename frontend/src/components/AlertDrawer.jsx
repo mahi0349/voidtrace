@@ -195,7 +195,14 @@ export default function AlertDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <aside className="animate-drawer-in soc-scroll w-full max-w-xl h-full overflow-y-auto bg-[#070d1a] border-l border-cyan-500/25 shadow-2xl flex flex-col">
+      <aside className="animate-drawer-in soc-scroll w-full max-w-xl h-full overflow-y-auto bg-[#060c18]/98 border-l border-cyan-500/25 shadow-2xl flex flex-col">
+        {/* Severity-matched top accent line */}
+        <div
+          className="h-[3px] w-full shrink-0"
+          style={{
+            background: `linear-gradient(90deg, ${sev.hex}, rgba(34, 211, 238, 0.35), transparent)`,
+          }}
+        />
         {/* Header */}
         <div className="sticky top-0 z-10 bg-[#070d1a]/95 backdrop-blur border-b border-slate-800 px-5 py-4 flex items-start justify-between gap-4">
           <div className="min-w-0">

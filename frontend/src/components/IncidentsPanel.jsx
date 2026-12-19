@@ -2,7 +2,8 @@ import { SEVERITY_STYLES, STATUS_BADGES, formatAttackType, formatTime } from './
 
 export default function IncidentsPanel({ incidents, onSelectAlert, onRefresh }) {
   return (
-    <section aria-label="Grouped multi-stage incidents" className="soc-panel rounded-xl overflow-hidden">
+    <section aria-label="Grouped multi-stage incidents" className="soc-panel rounded-2xl overflow-hidden">
+      <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-orange-400/50 via-cyan-400/40 to-transparent" />
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">

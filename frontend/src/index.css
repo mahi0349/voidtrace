@@ -1,38 +1,97 @@
 @import "tailwindcss";
 
-/* VoidTrace Deep-Navy SOC Console Theme */
+/* VoidTrace High-End SOC Console Theme */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 :root {
   color-scheme: dark;
-  --bg-obsidian: #050811;
-  --bg-panel: #0a101d;
-  --border-subtle: #182338;
+  --bg-obsidian: #03060d;
+  --bg-surface: #090f1d;
+  --bg-surface-elevated: #0d1527;
+  --border-hairline: rgba(148, 163, 184, 0.13);
+  --border-cyan: rgba(34, 211, 238, 0.24);
   --accent-cyan: #22d3ee;
 }
 
 body {
+  font-family: var(--font-sans);
   background-color: var(--bg-obsidian);
   background-image:
-    radial-gradient(circle at 18% 0%, rgba(14, 116, 144, 0.14), transparent 36%),
-    radial-gradient(circle at 86% 12%, rgba(30, 58, 138, 0.14), transparent 38%),
-    linear-gradient(rgba(34, 211, 238, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse 75% 45% at 15% -5%, rgba(6, 182, 212, 0.13), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 88% 0%, rgba(59, 130, 246, 0.11), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 105%, rgba(15, 23, 42, 0.9), transparent 70%),
+    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 44px 44px, 44px 44px;
   background-attachment: fixed;
 }
 
-/* SOC Panel surface */
+/* Machined SOC panel surface with subtle top specular highlight */
 .soc-panel {
-  background: linear-gradient(180deg, rgba(13, 20, 36, 0.92), rgba(8, 13, 24, 0.95));
-  border: 1px solid rgba(56, 189, 248, 0.12);
-  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.75);
+  position: relative;
+  background: linear-gradient(180deg, rgba(13, 21, 39, 0.88) 0%, rgba(7, 12, 24, 0.94) 100%);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 32px -18px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(10px);
+}
+
+.soc-panel-hover {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.soc-panel-hover:hover {
+  border-color: rgba(34, 211, 238, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 36px -18px rgba(6, 182, 212, 0.22);
 }
 
 .critical-glow {
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.42), inset 0 0 8px rgba(239, 68, 68, 0.14);
+  box-shadow:
+    0 0 18px rgba(239, 68, 68, 0.35),
+    inset 0 0 12px rgba(239, 68, 68, 0.14);
 }
 
 .cyan-glow {
-  box-shadow: 0 0 18px rgba(34, 211, 238, 0.25);
+  box-shadow:
+    0 0 20px rgba(34, 211, 238, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Custom subtle range slider */
+input[type="range"].soc-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.55), rgba(59, 130, 246, 0.55));
+}
+
+input[type="range"].soc-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e0f2fe;
+  border: 2px solid #06b6d4;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+
+input[type="range"].soc-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e0f2fe;
+  border: 2px solid #06b6d4;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
 }
 
 /* Animations */
@@ -45,7 +104,7 @@ body {
   45% {
     opacity: 1;
     transform: translateY(0);
-    background-color: rgba(34, 211, 238, 0.10);
+    background-color: rgba(34, 211, 238, 0.09);
   }
   100% {
     opacity: 1;
@@ -57,7 +116,7 @@ body {
 @keyframes drawerSlideIn {
   from {
     transform: translateX(100%);
-    opacity: 0.7;
+    opacity: 0.72;
   }
   to {
     transform: translateX(0);
@@ -66,33 +125,34 @@ body {
 }
 
 .animate-alert-in {
-  animation: alertSlideIn 1.1s ease-out;
+  animation: alertSlideIn 1.05s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .animate-drawer-in {
-  animation: drawerSlideIn 0.22s ease-out;
+  animation: drawerSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Subtle dark scrollbars */
+/* Refined dark scrollbars */
 .soc-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 .soc-scroll::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(15, 23, 42, 0.35);
 }
 .soc-scroll::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.25);
+  background: rgba(100, 116, 139, 0.38);
   border-radius: 9999px;
 }
 .soc-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.45);
+  background: rgba(34, 211, 238, 0.5);
 }
 
 /* Focus-visible ring for keyboard accessibility */
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
+a:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid #22d3ee;
   outline-offset: 2px;

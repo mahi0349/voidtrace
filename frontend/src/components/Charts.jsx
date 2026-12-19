@@ -26,44 +26,69 @@ ChartJS.register(
   Legend,
 );
 
-const BASE_GRID = 'rgba(148, 163, 184, 0.08)';
+const BASE_GRID = 'rgba(148, 163, 184, 0.07)';
 const BASE_TICK = '#94a3b8';
 
 const commonScaleX = {
-  grid: { color: BASE_GRID },
-  ticks: { color: BASE_TICK, font: { family: 'ui-monospace, monospace', size: 10 }, maxRotation: 0 },
+  grid: { display: false },
+  border: { display: false },
+  ticks: {
+    color: BASE_TICK,
+    font: { family: '"JetBrains Mono", ui-monospace, monospace', size: 10 },
+    maxRotation: 0,
+  },
 };
 
 const commonScaleY = {
   beginAtZero: true,
-  grid: { color: BASE_GRID },
-  ticks: { color: BASE_TICK, font: { family: 'ui-monospace, monospace', size: 10 } },
+  border: { display: false },
+  grid: { color: BASE_GRID, drawTicks: false },
+  ticks: {
+    color: BASE_TICK,
+    padding: 6,
+    font: { family: '"JetBrains Mono", ui-monospace, monospace', size: 10 },
+  },
 };
 
 const commonTooltip = {
-  backgroundColor: 'rgba(6, 11, 23, 0.96)',
-  borderColor: 'rgba(34, 211, 238, 0.35)',
+  backgroundColor: 'rgba(5, 10, 22, 0.96)',
+  borderColor: 'rgba(34, 211, 238, 0.4)',
   borderWidth: 1,
-  titleColor: '#e2e8f0',
+  titleColor: '#f1f5f9',
   bodyColor: '#cbd5e1',
   padding: 10,
-  titleFont: { family: 'ui-monospace, monospace', size: 11 },
-  bodyFont: { family: 'ui-monospace, monospace', size: 11 },
+  cornerRadius: 8,
+  titleFont: { family: '"JetBrains Mono", ui-monospace, monospace', size: 11, weight: 'bold' },
+  bodyFont: { family: '"JetBrains Mono", ui-monospace, monospace', size: 11 },
 };
 
-function ChartCard({ title, subtitle, empty, emptyText = 'Waiting for telemetry…', children, className = '' }) {
+function ChartCard({
+  title,
+  subtitle,
+  empty,
+  emptyText = 'Waiting for telemetry…',
+  children,
+  className = '',
+  accent = 'from-cyan-400/60 via-sky-400/20 to-transparent',
+}) {
   return (
-    <div className={`soc-panel rounded-xl p-4 flex flex-col ${className}`}>
-      <div className="flex items-baseline justify-between gap-2 mb-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
+    <div className={`soc-panel soc-panel-hover rounded-2xl p-4 flex flex-col overflow-hidden ${className}`}>
+      <div className={`absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r ${accent}`} />
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-200">
           {title}
         </h2>
-        {subtitle && <span className="text-[11px] font-mono text-slate-500">{subtitle}</span>}
+        {subtitle && (
+          <span className="rounded-md bg-slate-900/80 border border-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400">
+            {subtitle}
+          </span>
+        )}
       </div>
-      <div className="relative flex-1 min-h-[175px]">
+      <div className="relative flex-1 min-h-[180px]">
         {empty ? (
-          <div className="absolute inset-0 flex items-center justify-center text-xs font-mono text-slate-500 border border-dashed border-slate-800/80 rounded-lg">
-            {emptyText}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-xs font-mono text-slate-500 border border-dashed border-slate-800/80 rounded-xl bg-slate-950/30">
+            <span className="w-2 h-2 rounded-full bg-slate-700 animate-pulse" />
+            <span>{emptyText}</span>
           </div>
         ) : (
           children
@@ -88,12 +113,23 @@ const Charts = memo(function Charts({ stats }) {
           label: 'Events / min',
           data: epm.map((p) => p.count),
           borderColor: '#22d3ee',
-          backgroundColor: 'rgba(34, 211, 238, 0.14)',
-          borderWidth: 2,
+          borderWidth: 2.25,
           pointRadius: 3,
-          pointBackgroundColor: '#22d3ee',
-          tension: 0.35,
+          pointHoverRadius: 5,
+          pointBackgroundColor: '#060b16',
+          pointBorderColor: '#22d3ee',
+          pointBorderWidth: 2,
+          tension: 0.38,
           fill: true,
+          backgroundColor: (ctx) => {
+            const { chart } = ctx;
+            const { ctx: c, chartArea } = chart;
+            if (!chartArea) return 'rgba(34, 211, 238, 0.14)';
+            const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            grad.addColorStop(0, 'rgba(34, 211, 238, 0.30)');
+            grad.addColorStop(1, 'rgba(34, 211, 238, 0.01)');
+            return grad;
+          },
         },
       ],
     }),
@@ -108,21 +144,33 @@ const Charts = memo(function Charts({ stats }) {
           label: 'Max Risk',
           data: riskTimeline.map((p) => p.max_risk),
           borderColor: '#ef4444',
-          backgroundColor: 'rgba(239, 68, 68, 0.10)',
-          borderWidth: 2,
+          borderWidth: 2.25,
           pointRadius: 3,
-          tension: 0.3,
-          fill: false,
+          pointHoverRadius: 5,
+          pointBackgroundColor: '#060b16',
+          pointBorderColor: '#ef4444',
+          pointBorderWidth: 2,
+          tension: 0.32,
+          fill: true,
+          backgroundColor: (ctx) => {
+            const { chart } = ctx;
+            const { ctx: c, chartArea } = chart;
+            if (!chartArea) return 'rgba(239, 68, 68, 0.12)';
+            const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            grad.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
+            grad.addColorStop(1, 'rgba(239, 68, 68, 0.01)');
+            return grad;
+          },
         },
         {
           label: 'Avg Risk',
           data: riskTimeline.map((p) => p.avg_risk),
           borderColor: '#f59e0b',
-          backgroundColor: 'rgba(245, 158, 11, 0.10)',
           borderWidth: 2,
-          borderDash: [4, 3],
+          borderDash: [5, 4],
           pointRadius: 2.5,
-          tension: 0.3,
+          pointBackgroundColor: '#f59e0b',
+          tension: 0.32,
           fill: false,
         },
       ],
@@ -148,9 +196,9 @@ const Charts = memo(function Charts({ stats }) {
             severityCounts.critical || 0,
           ],
           backgroundColor: ['#10b981', '#f59e0b', '#f97316', '#ef4444'],
-          borderColor: '#070c17',
-          borderWidth: 2,
-          hoverOffset: 5,
+          borderColor: '#090f1d',
+          borderWidth: 3,
+          hoverOffset: 6,
         },
       ],
     }),
@@ -165,10 +213,12 @@ const Charts = memo(function Charts({ stats }) {
         {
           label: 'Alerts',
           data: attackEntries.map(([, v]) => v),
-          backgroundColor: 'rgba(34, 211, 238, 0.65)',
+          backgroundColor: 'rgba(34, 211, 238, 0.72)',
+          hoverBackgroundColor: 'rgba(34, 211, 238, 0.95)',
           borderColor: '#22d3ee',
           borderWidth: 1,
-          borderRadius: 5,
+          borderRadius: 6,
+          barPercentage: 0.62,
         },
       ],
     }),
@@ -182,10 +232,12 @@ const Charts = memo(function Charts({ stats }) {
         {
           label: 'Alerts',
           data: topSources.map((s) => s.alert_count),
-          backgroundColor: 'rgba(249, 115, 22, 0.68)',
-          borderColor: '#f97316',
+          backgroundColor: 'rgba(249, 115, 22, 0.72)',
+          hoverBackgroundColor: 'rgba(249, 115, 22, 0.95)',
+          borderColor: '#fb923c',
           borderWidth: 1,
-          borderRadius: 5,
+          borderRadius: 6,
+          barPercentage: 0.62,
         },
       ],
     }),
@@ -196,10 +248,7 @@ const Charts = memo(function Charts({ stats }) {
     responsive: true,
     maintainAspectRatio: false,
     animation: { duration: 220 },
-    plugins: {
-      legend: { display: false },
-      tooltip: commonTooltip,
-    },
+    plugins: { legend: { display: false }, tooltip: commonTooltip },
     scales: { x: commonScaleX, y: commonScaleY },
   };
 
@@ -212,7 +261,12 @@ const Charts = memo(function Charts({ stats }) {
         display: true,
         position: 'top',
         align: 'end',
-        labels: { color: '#cbd5e1', boxWidth: 10, font: { family: 'ui-monospace, monospace', size: 10 } },
+        labels: {
+          color: '#cbd5e1',
+          boxWidth: 10,
+          usePointStyle: true,
+          font: { family: '"JetBrains Mono", ui-monospace, monospace', size: 10 },
+        },
       },
       tooltip: commonTooltip,
     },
@@ -225,12 +279,18 @@ const Charts = memo(function Charts({ stats }) {
   const doughnutOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: '64%',
+    cutout: '70%',
     animation: { duration: 260 },
     plugins: {
       legend: {
         position: 'right',
-        labels: { color: '#cbd5e1', boxWidth: 10, padding: 10, font: { family: 'ui-monospace, monospace', size: 10 } },
+        labels: {
+          color: '#cbd5e1',
+          boxWidth: 9,
+          usePointStyle: true,
+          padding: 12,
+          font: { family: '"JetBrains Mono", ui-monospace, monospace', size: 10 },
+        },
       },
       tooltip: commonTooltip,
     },
@@ -240,10 +300,7 @@ const Charts = memo(function Charts({ stats }) {
     responsive: true,
     maintainAspectRatio: false,
     animation: { duration: 220 },
-    plugins: {
-      legend: { display: false },
-      tooltip: commonTooltip,
-    },
+    plugins: { legend: { display: false }, tooltip: commonTooltip },
     scales: {
       x: { ...commonScaleX, ticks: { ...commonScaleX.ticks, autoSkip: false } },
       y: { ...commonScaleY, ticks: { ...commonScaleY.ticks, precision: 0 } },
@@ -255,10 +312,7 @@ const Charts = memo(function Charts({ stats }) {
     responsive: true,
     maintainAspectRatio: false,
     animation: { duration: 220 },
-    plugins: {
-      legend: { display: false },
-      tooltip: commonTooltip,
-    },
+    plugins: { legend: { display: false }, tooltip: commonTooltip },
     scales: {
       x: { ...commonScaleY, ticks: { ...commonScaleY.ticks, precision: 0 } },
       y: commonScaleX,
@@ -266,12 +320,13 @@ const Charts = memo(function Charts({ stats }) {
   };
 
   return (
-    <section aria-label="Security analytics charts" className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+    <section aria-label="Security analytics charts" className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
       <ChartCard
         title="Events Per Minute"
         subtitle="Live throughput"
         empty={epm.length === 0}
         className="lg:col-span-6"
+        accent="from-cyan-400/70 via-sky-400/20 to-transparent"
       >
         <Line data={epmData} options={lineOptions} />
       </ChartCard>
@@ -282,18 +337,30 @@ const Charts = memo(function Charts({ stats }) {
         empty={riskTimeline.length === 0}
         emptyText="No alerts scored yet"
         className="lg:col-span-6"
+        accent="from-red-500/70 via-amber-400/25 to-transparent"
       >
         <Line data={riskData} options={riskOptions} />
       </ChartCard>
 
       <ChartCard
         title="Severity Mix"
-        subtitle={`${severityTotal} alerts`}
+        subtitle={`${severityTotal} total`}
         empty={severityTotal === 0}
         emptyText="No alerts yet"
         className="lg:col-span-4"
+        accent="from-emerald-400/50 via-amber-400/30 to-red-500/40"
       >
-        <Doughnut data={severityData} options={doughnutOptions} />
+        <div className="relative h-full">
+          <Doughnut data={severityData} options={doughnutOptions} />
+          <div className="pointer-events-none absolute inset-y-0 left-0 right-[86px] flex flex-col items-center justify-center">
+            <span className="font-mono text-2xl font-bold text-slate-100 tabular-nums">
+              {severityTotal}
+            </span>
+            <span className="font-mono text-[9px] uppercase tracking-widest text-slate-500">
+              Alerts
+            </span>
+          </div>
+        </div>
       </ChartCard>
 
       <ChartCard
@@ -302,6 +369,7 @@ const Charts = memo(function Charts({ stats }) {
         empty={attackEntries.length === 0}
         emptyText="No attacks detected"
         className="lg:col-span-4"
+        accent="from-cyan-400/55 via-indigo-400/25 to-transparent"
       >
         <Bar data={attackData} options={barOptions} />
       </ChartCard>
@@ -312,6 +380,7 @@ const Charts = memo(function Charts({ stats }) {
         empty={topSources.length === 0}
         emptyText="No hostile sources yet"
         className="lg:col-span-4"
+        accent="from-orange-400/65 via-amber-400/20 to-transparent"
       >
         <Bar data={topSourcesData} options={hBarOptions} />
       </ChartCard>

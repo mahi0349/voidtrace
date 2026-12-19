@@ -2,7 +2,8 @@ import { formatTime } from './utils.js';
 
 export default function Blocklist({ entries, onUnblock, busyIp = '' }) {
   return (
-    <section aria-label="Simulated IP blocklist" className="soc-panel rounded-xl overflow-hidden">
+    <section aria-label="Simulated IP blocklist" className="soc-panel rounded-2xl overflow-hidden">
+      <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-red-500/50 via-rose-400/20 to-transparent" />
       <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
