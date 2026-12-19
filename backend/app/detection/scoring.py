@@ -68,11 +68,12 @@ def calculate_risk_score(
     prior_alert_count: int,
     target_ip: Optional[str] = None,
     target_port: Optional[int] = None,
+    kill_chain_bonus: int = 0,
 ) -> tuple[int, Severity, ScoreBreakdown]:
     """Compute final 0-100 risk score, severity label, and explainable breakdown."""
     r_pts = max(0, min(50, int(rule_points)))
     a_pts = max(0, min(25, int(round(max(0.0, min(1.0, anomaly_score)) * 25))))
-    rep_pts = compute_repetition_points(prior_alert_count)
+    rep_pts = min(15, compute_repetition_points(prior_alert_count) + max(0, int(kill_chain_bonus)))
     t_pts = compute_target_points(target_ip, target_port)
 
     total = max(0, min(100, r_pts + a_pts + rep_pts + t_pts))

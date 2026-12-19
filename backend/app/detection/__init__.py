@@ -15,10 +15,17 @@ solely for demo display and evaluation metrics.
 
 import logging
 import uuid
+from collections import deque
 from datetime import datetime, timezone
 from typing import Optional
 
-from app.db import add_to_blocklist, insert_audit_log, upsert_alert
+from app.db import (
+    add_to_blocklist,
+    get_alert_by_id,
+    get_alert_counts_by_ip,
+    insert_audit_log,
+    upsert_alert,
+)
 from app.detection.anomaly import AnomalyDetector
 from app.detection.rules import RuleEngine, RuleMatch
 from app.detection.scoring import calculate_risk_score
@@ -33,7 +40,10 @@ logger = logging.getLogger("voidtrace.detection")
 ALERT_COOLDOWN_SEC = 45.0
 # Minimum IsolationForest score to emit a standalone anomaly alert when no rule fired.
 ANOMALY_ONLY_THRESHOLD = 0.85
+ML_CONFIRM_WINDOW_SEC = 30.0
+ML_CONFIRM_MIN_HITS = 2
 MAX_EVIDENCE_IDS = 30
+KILL_CHAIN_WINDOW_SEC = 900.0  # 15-minute cross-tactic correlation window
 
 
 def _parse_ts(ts: str) -> float:
@@ -62,10 +72,20 @@ class DetectionEngine:
         self._active_alerts: dict[tuple[str, str], tuple[float, Alert]] = {}
         # Prior alert counts per source IP (drives repetition_points)
         self._src_alert_counts: dict[str, int] = {}
+        # Cross-tactic kill-chain tracking: src_ip -> deque[(ts, tactic)]
+        self._src_tactics: dict[str, deque[tuple[float, str]]] = {}
+        # 2-window confirmation for standalone ML-only alerts: src_ip -> deque[ts]
+        self._ml_confirm_hits: dict[str, deque[float]] = {}
 
     def initialize(self) -> dict:
-        """Train the IsolationForest anomaly model at application startup."""
-        return self.anomaly.train()
+        """Train the IsolationForest anomaly model and warm IP repetition counts."""
+        stats = self.anomaly.train()
+        try:
+            self._src_alert_counts.update(get_alert_counts_by_ip())
+        except Exception:
+            # DB may not be initialized in standalone unit tests.
+            pass
+        return stats
 
     def reset(self) -> None:
         """Reset runtime windows and dedupe cache (keeps trained ML model)."""
@@ -73,6 +93,8 @@ class DetectionEngine:
         self.anomaly.reset()
         self._active_alerts.clear()
         self._src_alert_counts.clear()
+        self._src_tactics.clear()
+        self._ml_confirm_hits.clear()
 
     def process_event(
         self, event: Event, persist: bool = True
@@ -102,6 +124,16 @@ class DetectionEngine:
                 else event.dst_port
             )
         elif anomaly_res.score >= self.anomaly_only_threshold:
+            # 2-hit confirmation prevents isolated normal spikes from becoming false alerts.
+            if len(self._ml_confirm_hits) >= 2000 and event.src_ip not in self._ml_confirm_hits:
+                self._ml_confirm_hits.pop(next(iter(self._ml_confirm_hits)), None)
+            mwin = self._ml_confirm_hits.setdefault(event.src_ip, deque())
+            while mwin and mwin[0] < ts - ML_CONFIRM_WINDOW_SEC:
+                mwin.popleft()
+            mwin.append(ts)
+            if len(mwin) < ML_CONFIRM_MIN_HITS:
+                return None
+
             attack_type = "anomaly"
             rule_points = 18
             evidence_ids = list(anomaly_res.evidence_event_ids)
@@ -118,6 +150,31 @@ class DetectionEngine:
             and (ts - existing_entry[0]) <= self.cooldown_sec
         )
 
+        # Status-aware dedupe: if an alert was resolved in DB, do not overwrite it;
+        # start a fresh alert for resumed activity. If blocked, keep it suppressed.
+        if is_merge and existing_entry is not None and persist:
+            db_existing = get_alert_by_id(existing_entry[1].id)
+            if db_existing is not None:
+                if db_existing.status == "resolved":
+                    is_merge = False
+                elif db_existing.status == "blocked":
+                    return None
+
+        mitre = get_mitre_mapping(attack_type)
+        actions = get_playbook(attack_type)
+
+        # Cross-tactic kill-chain correlation per source IP (15-min window)
+        if len(self._src_tactics) >= 2000 and event.src_ip not in self._src_tactics:
+            self._src_tactics.pop(next(iter(self._src_tactics)), None)
+        t_win = self._src_tactics.setdefault(event.src_ip, deque())
+        while t_win and t_win[0][0] < ts - KILL_CHAIN_WINDOW_SEC:
+            t_win.popleft()
+        t_win.append((ts, mitre.tactic))
+        distinct_tactics = sorted({tactic for _, tactic in t_win})
+        is_kill_chain = len(distinct_tactics) >= 2
+        kill_chain_bonus = 10 if is_kill_chain else 0
+
+        # Repetition score counts prior alerts + kill-chain escalation.
         prior_count = self._src_alert_counts.get(event.src_ip, 0)
         risk_score, severity, breakdown = calculate_risk_score(
             rule_points=rule_points,
@@ -125,10 +182,8 @@ class DetectionEngine:
             prior_alert_count=prior_count,
             target_ip=target_ip,
             target_port=target_port,
+            kill_chain_bonus=kill_chain_bonus,
         )
-
-        mitre = get_mitre_mapping(attack_type)
-        actions = get_playbook(attack_type)
 
         if is_merge and existing_entry is not None:
             _, existing = existing_entry
@@ -152,7 +207,13 @@ class DetectionEngine:
                 risk_score=new_risk,
                 severity=new_severity,
                 breakdown=new_breakdown,
+                top_features=anomaly_res.top_features,
             )
+            if is_kill_chain:
+                explanation += (
+                    f"\nMulti-stage kill-chain correlation: source {event.src_ip} triggered "
+                    f"{len(distinct_tactics)} MITRE tactics ({', '.join(distinct_tactics)}) within 15m."
+                )
 
             status = existing.status
             if persist and new_severity == "critical" and status == "open" and get_auto_block_critical():
@@ -206,7 +267,13 @@ class DetectionEngine:
             risk_score=risk_score,
             severity=severity,
             breakdown=breakdown,
+            top_features=anomaly_res.top_features,
         )
+        if is_kill_chain:
+            explanation += (
+                f"\nMulti-stage kill-chain correlation: source {event.src_ip} triggered "
+                f"{len(distinct_tactics)} MITRE tactics ({', '.join(distinct_tactics)}) within 15m."
+            )
 
         status = "open"
         if persist and severity == "critical" and get_auto_block_critical():
@@ -264,3 +331,12 @@ def reset_detection_state() -> None:
 def process_event(event: Event, persist: bool = True) -> Optional[Alert]:
     """Process a single non-blocked event through the singleton engine."""
     return engine.process_event(event, persist=persist)
+
+
+def record_false_positive(src_ip: str) -> None:
+    """Decrement prior alert count for an IP after analyst false-positive feedback."""
+    cur = engine._src_alert_counts.get(src_ip, 0)
+    if cur > 1:
+        engine._src_alert_counts[src_ip] = cur - 1
+    else:
+        engine._src_alert_counts.pop(src_ip, None)

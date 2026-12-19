@@ -8,8 +8,10 @@ import {
   getBlocklist,
   getEvents,
   getHealth,
+  getIncidents,
   getSimulationStatus,
   getStats,
+  markFalsePositive,
   resetDemo,
   resolveAlert,
   setAutoBlockSetting,
@@ -26,6 +28,7 @@ import AlertsTable from './components/AlertsTable.jsx';
 import AlertDrawer from './components/AlertDrawer.jsx';
 import Blocklist from './components/Blocklist.jsx';
 import AuditLog from './components/AuditLog.jsx';
+import IncidentsPanel from './components/IncidentsPanel.jsx';
 
 const MAX_FEED_EVENTS = 100;
 const BATCH_FLUSH_MS = 250;
@@ -38,8 +41,9 @@ export default function App() {
   const [alerts, setAlerts] = useState([]);
   const [blocklist, setBlocklist] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [incidents, setIncidents] = useState([]);
   const [autoBlockCritical, setAutoBlockCritical] = useState(false);
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'audit'
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'incidents' | 'audit'
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [newAlertIds, setNewAlertIds] = useState(() => new Set());
   const [feedPaused, setFeedPaused] = useState(false);
@@ -70,7 +74,7 @@ export default function App() {
   // Load initial snapshot from backend REST API
   const refreshAll = useCallback(async () => {
     try {
-      const [h, s, st, evs, alts, bl, aud, ab] = await Promise.all([
+      const [h, s, st, evs, alts, bl, aud, ab, inc] = await Promise.all([
         getHealth(),
         getSimulationStatus(),
         getStats(),
@@ -79,6 +83,7 @@ export default function App() {
         getBlocklist(),
         getAuditLog(200),
         getAutoBlockSetting(),
+        getIncidents(),
       ]);
       setHealth(h);
       setSimStatus(s);
@@ -88,6 +93,7 @@ export default function App() {
       setBlocklist(bl || []);
       setAuditLogs(aud || []);
       setAutoBlockCritical(Boolean(ab?.enabled));
+      setIncidents(inc || []);
       setSimError('');
     } catch (err) {
       setHealth(null);
@@ -99,9 +105,10 @@ export default function App() {
 
   const refreshAuditAndBlocklist = useCallback(async () => {
     try {
-      const [bl, aud] = await Promise.all([getBlocklist(), getAuditLog(200)]);
+      const [bl, aud, inc] = await Promise.all([getBlocklist(), getAuditLog(200), getIncidents()]);
       setBlocklist(bl || []);
       setAuditLogs(aud || []);
+      setIncidents(inc || []);
     } catch {
       // Keep current snapshot on transient error
     }
@@ -336,6 +343,30 @@ export default function App() {
     }
   };
 
+  const handleFalsePositive = async (alertId) => {
+    setActionBusy(true);
+    setActionMessage('');
+    try {
+      const res = await markFalsePositive(alertId);
+      setActionMessage(res.note || 'Alert marked as false positive.');
+      const [alts, st, aud] = await Promise.all([
+        getAlerts({ limit: 150 }),
+        getStats(),
+        getAuditLog(200),
+      ]);
+      setAlerts(alts);
+      setStats(st);
+      setAuditLogs(aud);
+      const updated = alts.find((a) => a.id === alertId);
+      if (updated) setSelectedAlert(updated);
+      else setSelectedAlert((cur) => (cur ? { ...cur, status: 'resolved' } : cur));
+    } catch (err) {
+      setActionMessage(`Feedback failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleUnblockIp = async (ip) => {
     setUnblockBusyIp(ip);
     try {
@@ -461,6 +492,25 @@ export default function App() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'incidents'}
+            onClick={() => {
+              setActiveTab('incidents');
+              refreshAuditAndBlocklist();
+            }}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
+              activeTab === 'incidents'
+                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/45'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Incidents
+            <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              {incidents.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'audit'}
             onClick={() => {
               setActiveTab('audit');
@@ -509,6 +559,12 @@ export default function App() {
               busyIp={unblockBusyIp}
             />
           </>
+        ) : activeTab === 'incidents' ? (
+          <IncidentsPanel
+            incidents={incidents}
+            onSelectAlert={handleSelectAlert}
+            onRefresh={refreshAuditAndBlocklist}
+          />
         ) : (
           <AuditLog entries={auditLogs} onRefresh={refreshAuditAndBlocklist} />
         )}
@@ -535,6 +591,7 @@ export default function App() {
         }}
         onBlock={handleBlockAlert}
         onResolve={handleResolveAlert}
+        onFalsePositive={handleFalsePositive}
         actionBusy={actionBusy}
         actionMessage={actionMessage}
       />

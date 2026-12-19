@@ -17,7 +17,13 @@ from collections import deque
 from datetime import datetime, timezone
 from typing import AsyncIterator, Optional
 
-from app.db import get_stats_data, insert_event, is_ip_blocked
+from app.db import (
+    get_stats_data,
+    insert_event,
+    is_ip_allowlisted,
+    is_ip_blocked,
+    prune_old_events,
+)
 from app.detection import process_event
 from app.models import Event, Scenario, SimulateStatusResponse
 from app.stream import ws_manager
@@ -431,19 +437,25 @@ class TrafficSimulator:
         last_stats_push = 0.0
         try:
             async for event in _scenario_stream(scenario, intensity):
-                # Enforce simulated containment blocklist before detection.
-                blocked = is_ip_blocked(event.src_ip)
-                if blocked:
-                    event = event.model_copy(update={"status": "blocked"})
+                # Allowlisted trusted IPs skip detection and containment.
+                allowlisted = await asyncio.to_thread(is_ip_allowlisted, event.src_ip)
+                blocked = False
+                if not allowlisted:
+                    blocked = await asyncio.to_thread(is_ip_blocked, event.src_ip)
+                    if blocked:
+                        event = event.model_copy(update={"status": "blocked"})
 
-                insert_event(event)
+                await asyncio.to_thread(insert_event, event)
                 self.recent_events.append(event)
                 self._events_generated += 1
 
-                # Blocked events are persisted & visible but never sent to detection.
+                if self._events_generated % 500 == 0:
+                    await asyncio.to_thread(prune_old_events, 10_000)
+
+                # Blocked or allowlisted events are persisted & visible but skip detection.
                 alert = None
-                if not blocked:
-                    alert = process_event(event)
+                if not blocked and not allowlisted:
+                    alert = await asyncio.to_thread(process_event, event)
 
                 await ws_manager.broadcast("event", event.model_dump())
                 if alert is not None:
@@ -452,7 +464,8 @@ class TrafficSimulator:
                 now = time.monotonic()
                 if now - last_stats_push >= 2.0:
                     last_stats_push = now
-                    await ws_manager.broadcast("stats", get_stats_data().model_dump())
+                    stats_snap = await asyncio.to_thread(get_stats_data)
+                    await ws_manager.broadcast("stats", stats_snap.model_dump())
         except asyncio.CancelledError:
             raise
         finally:

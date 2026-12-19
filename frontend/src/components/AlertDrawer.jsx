@@ -1,9 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { getAlertEvidence, getAlertReportUrl } from '../api.js';
 import {
+  EVENT_STATUS_STYLES,
   SEVERITY_STYLES,
   STATUS_BADGES,
   formatAttackType,
+  formatBytes,
   formatTime,
+  sanitizePayload,
 } from './utils.js';
 
 function RiskGauge({ score, severity }) {
@@ -143,9 +147,30 @@ export default function AlertDrawer({
   onClose,
   onBlock,
   onResolve,
+  onFalsePositive,
   actionBusy = false,
   actionMessage = '',
 }) {
+  const [evidenceRows, setEvidenceRows] = useState([]);
+
+  useEffect(() => {
+    if (!alert) {
+      setEvidenceRows([]);
+      return;
+    }
+    let active = true;
+    getAlertEvidence(alert.id)
+      .then((rows) => {
+        if (active) setEvidenceRows(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (active) setEvidenceRows([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [alert?.id, alert?.evidence_event_ids?.length]);
+
   useEffect(() => {
     if (!alert) return;
     function onKey(e) {
@@ -267,7 +292,7 @@ export default function AlertDrawer({
             )}
           </div>
 
-          {/* Evidence event IDs */}
+          {/* Evidence events drilldown */}
           <div className="rounded-xl border border-slate-800 bg-[#0b1324] p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-slate-300">
@@ -277,16 +302,53 @@ export default function AlertDrawer({
                 {(alert.evidence_event_ids || []).length} correlated
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto soc-scroll">
-              {(alert.evidence_event_ids || []).map((eid) => (
-                <span
-                  key={eid}
-                  className="rounded border border-slate-700/80 bg-[#060b16] px-2 py-0.5 font-mono text-[10px] text-slate-300"
-                >
-                  {eid}
-                </span>
-              ))}
-            </div>
+            {evidenceRows.length > 0 ? (
+              <div className="soc-scroll overflow-auto max-h-48 rounded-lg border border-slate-800">
+                <table className="w-full text-left border-collapse font-mono text-[10px]">
+                  <thead className="sticky top-0 bg-[#070c17] text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="py-1.5 px-2">Time</th>
+                      <th className="py-1.5 px-2">Dest</th>
+                      <th className="py-1.5 px-2 text-right">Out</th>
+                      <th className="py-1.5 px-2">Status</th>
+                      <th className="py-1.5 px-2">Snippet</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/50">
+                    {evidenceRows.map((ev) => (
+                      <tr key={ev.id} className="hover:bg-slate-800/35">
+                        <td className="py-1.5 px-2 text-slate-400 whitespace-nowrap">
+                          {formatTime(ev.timestamp)}
+                        </td>
+                        <td className="py-1.5 px-2 text-slate-200 whitespace-nowrap">
+                          {ev.dst_ip}:{ev.dst_port}
+                        </td>
+                        <td className="py-1.5 px-2 text-right text-slate-400 whitespace-nowrap">
+                          {formatBytes(ev.bytes_out)}
+                        </td>
+                        <td className={`py-1.5 px-2 uppercase whitespace-nowrap ${EVENT_STATUS_STYLES[ev.status] || 'text-slate-300'}`}>
+                          {ev.status}
+                        </td>
+                        <td className="py-1.5 px-2 text-slate-300 max-w-[160px] truncate" title={sanitizePayload(ev.payload_snippet)}>
+                          {ev.payload_snippet ? sanitizePayload(ev.payload_snippet, 48) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto soc-scroll">
+                {(alert.evidence_event_ids || []).map((eid) => (
+                  <span
+                    key={eid}
+                    className="rounded border border-slate-700/80 bg-[#060b16] px-2 py-0.5 font-mono text-[10px] text-slate-300"
+                  >
+                    {eid}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {actionMessage && (
@@ -297,7 +359,25 @@ export default function AlertDrawer({
         </div>
 
         {/* Sticky action bar */}
-        <div className="sticky bottom-0 bg-[#070d1a]/95 backdrop-blur border-t border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-end gap-2.5">
+        <div className="sticky bottom-0 bg-[#070d1a]/95 backdrop-blur border-t border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <a
+            href={getAlertReportUrl(alert.id, 'md')}
+            download={`voidtrace-${alert.id}.md`}
+            className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-mono font-semibold text-cyan-200 hover:bg-cyan-500/20 transition-colors"
+          >
+            ↓ Export Report
+          </a>
+          <div className="flex flex-wrap items-center gap-2">
+          {onFalsePositive && (
+            <button
+              type="button"
+              disabled={actionBusy || alert.status === 'resolved'}
+              onClick={() => onFalsePositive(alert.id)}
+              className="rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400/60 hover:text-amber-200 transition-colors cursor-pointer disabled:opacity-45"
+            >
+              False Positive
+            </button>
+          )}
           <button
             type="button"
             disabled={actionBusy || alert.status === 'resolved'}
@@ -314,6 +394,7 @@ export default function AlertDrawer({
           >
             {alert.status === 'blocked' ? 'IP Blocked (simulated)' : 'Block IP (simulated)'}
           </button>
+          </div>
         </div>
       </aside>
     </div>

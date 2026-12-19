@@ -151,3 +151,46 @@ class AutoBlockSetting(BaseModel):
     """Toggle payload for automatic critical alert containment."""
 
     enabled: bool
+
+
+class EventIngestRequest(BaseModel):
+    """Batch ingestion payload for external sensor / JSONL replay events."""
+
+    events: list[Event] = Field(min_length=1, max_length=200)
+
+
+class EventIngestResponse(BaseModel):
+    """Summary returned after ingesting a batch of events."""
+
+    accepted: int
+    blocked: int = 0
+    allowlisted: int = 0
+    alerts_triggered: int = 0
+    alert_ids: list[str] = Field(default_factory=list)
+
+
+class AllowlistEntry(BaseModel):
+    """Trusted IP suppressed from alerting and auto-blocking."""
+
+    ip: str
+    note: str = "Trusted host"
+    added_at: str
+
+
+class AllowlistAddRequest(BaseModel):
+    """Request body for POST /api/allowlist."""
+
+    ip: str
+    note: str = Field(default="Trusted internal host", max_length=200)
+
+
+class RuleThresholdsUpdate(BaseModel):
+    """Bounds-validated runtime rule threshold overrides."""
+
+    brute_force_min_failed: Optional[int] = Field(default=None, ge=2, le=50)
+    port_scan_min_ports: Optional[int] = Field(default=None, ge=3, le=100)
+    dos_min_requests_per_src: Optional[int] = Field(default=None, ge=20, le=2000)
+    data_exfil_bytes_threshold: Optional[int] = Field(default=None, ge=10_000, le=50_000_000)
+    data_exfil_cumulative_threshold: Optional[int] = Field(default=None, ge=20_000, le=100_000_000)
+    dns_min_label_length: Optional[int] = Field(default=None, ge=16, le=120)
+    c2_min_connections: Optional[int] = Field(default=None, ge=3, le=50)

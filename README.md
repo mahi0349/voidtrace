@@ -71,21 +71,24 @@ Severity bands: **0–39** `low` · **40–69** `medium` · **70–89** `high` �
 | `anomaly` | Discovery | `T1046` | Anomalous Network Behavior |
 
 ## Evaluation Results (`scripts/evaluate.py`)
-Run headlessly against synthetic baseline + attack sequences (`sim_label` used strictly as ground truth):
+Run headlessly across **5 random seeds** and **9 scenarios** (`sim_label` used strictly as ground truth):
 
 ```text
-IsolationForest trained on 800 normal windows (mean=0.0977, min=-0.0354, max=0.1668)
+IsolationForest trained on 800 normal windows (mean=0.111, min=-0.0687, max=0.1888)
 
-Scenario       Events Alerts   TP   FP   FN    Prec  Recall  Latency(s)  MaxRisk
---------------------------------------------------------------------------------
-normal            120      0    0    0    0     N/A     N/A           -        0
-brute_force        44      1    1    0    0  100.0%  100.0%       3.20s       63
-port_scan          55      1    1    0    0  100.0%  100.0%       2.70s       62
-dos_flood         160      1    1    0    0  100.0%  100.0%       4.95s       71
-data_exfil         50      1    1    0    0  100.0%  100.0%       0.00s       67
-web_attack         55      1    1    0    0  100.0%  100.0%       0.00s       65
---------------------------------------------------------------------------------
-OVERALL                         5    0    0  100.0%  100.0%
+Scenario       Seeds AvgAlerts     Prec   Recall       F1  AvgLat(s)  MaxRisk
+-----------------------------------------------------------------------------
+normal             5       0.2    80.0%      N/A      N/A          -       45
+brute_force        5       1.2   100.0%   100.0%   100.0%      3.20s       84
+port_scan          5       2.2   100.0%   100.0%   100.0%      2.70s       70
+dos_flood          5       2.2   100.0%   100.0%   100.0%      4.95s       89
+data_exfil         5       1.2   100.0%   100.0%   100.0%      0.00s       68
+web_attack         5       1.2   100.0%   100.0%   100.0%      0.00s       73
+web_encoded        5       1.2   100.0%   100.0%   100.0%      0.00s       72
+slow_exfil         5       1.2   100.0%   100.0%   100.0%      0.00s       68
+mixed              5       4.2   100.0%   100.0%   100.0%      0.54s       85
+-----------------------------------------------------------------------------
+MACRO AVG          5             100.0%   100.0%   100.0%
 ```
 
 ## Quick Start
@@ -98,7 +101,8 @@ OVERALL                         5    0    0  100.0%  100.0%
 1. **Optional env:** Copy `.env.example` to `.env` and optionally set `GEMINI_API_KEY`.
 2. **Backend (port 8000):** `.\run_backend.bat` (or `./run_backend.sh`) — API docs at `http://localhost:8000/docs`.
 3. **Frontend (port 5173):** `.\run_frontend.bat` (or `./run_frontend.sh`) — UI at `http://localhost:5173`.
-4. **Offline Evaluation:** `backend\.venv\Scripts\python.exe scripts\evaluate.py`.
+4. **Offline Evaluation:** `backend\.venv\Scripts\python.exe scripts\evaluate.py`
+5. **Automated Tests:** `backend\.venv\Scripts\python.exe -m pytest tests -v`.
 
 ## API Contract
 `GET /api/health` · `POST /api/simulate/start` · `POST /api/simulate/stop` · `GET /api/simulate/status` · `GET /api/events` · `GET /api/alerts` · `GET /api/alerts/{id}` · `POST /api/alerts/{id}/block` · `POST /api/alerts/{id}/resolve` · `GET /api/blocklist` · `DELETE /api/blocklist/{ip}` · `GET /api/stats` · `GET /api/audit` · `GET/POST /api/settings/auto-block` · `POST /api/reset` · `WS /ws/stream`.

@@ -76,6 +76,21 @@ export function getAlertById(id) {
   return request(`/api/alerts/${encodeURIComponent(id)}`);
 }
 
+/** GET /api/alerts/{id}/evidence */
+export function getAlertEvidence(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/evidence`);
+}
+
+/** URL helper for GET /api/alerts/{id}/report?format=md|json */
+export function getAlertReportUrl(id, format = 'md') {
+  return `${API_BASE}/api/alerts/${encodeURIComponent(id)}/report?format=${encodeURIComponent(format)}`;
+}
+
+/** GET /api/incidents */
+export function getIncidents() {
+  return request('/api/incidents');
+}
+
 /** POST /api/alerts/{id}/block (simulated containment) */
 export function blockAlert(id) {
   return request(`/api/alerts/${encodeURIComponent(id)}/block`, {
@@ -86,6 +101,13 @@ export function blockAlert(id) {
 /** POST /api/alerts/{id}/resolve */
 export function resolveAlert(id) {
   return request(`/api/alerts/${encodeURIComponent(id)}/resolve`, {
+    method: 'POST',
+  });
+}
+
+/** POST /api/alerts/{id}/false-positive */
+export function markFalsePositive(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/false-positive`, {
     method: 'POST',
   });
 }

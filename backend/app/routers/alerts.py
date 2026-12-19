@@ -1,17 +1,21 @@
-"""Alerts query, explainability, and simulated incident response router."""
+"""Alerts query, explainability, evidence drilldown, reports, and incident response router."""
 
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 
 from app.db import (
     add_to_blocklist,
     get_alert_by_id,
     get_alerts,
+    get_audit_logs,
+    get_events_by_ids,
     insert_audit_log,
     update_alert_status,
 )
+from app.detection import record_false_positive
 from app.explain import get_enhanced_explanation
-from app.models import Alert, AlertStatus, Severity
+from app.models import Alert, AlertStatus, Event, Severity
 from app.security import control_rate_limiter
 
 router = APIRouter(prefix="/api", tags=["alerts"])
@@ -40,6 +44,96 @@ def get_alert(alert_id: str) -> Alert:
     if enhanced != alert.explanation:
         return alert.model_copy(update={"explanation": enhanced})
     return alert
+
+
+@router.get("/alerts/{alert_id}/evidence", response_model=list[Event])
+def get_alert_evidence(alert_id: str) -> list[Event]:
+    """Return the full correlated Event records referenced by an alert."""
+    alert = get_alert_by_id(alert_id)
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+    return get_events_by_ids(alert.evidence_event_ids)
+
+
+@router.get("/alerts/{alert_id}/report")
+def export_alert_report(
+    alert_id: str,
+    format: Literal["md", "json"] = Query(default="md"),
+):
+    """Export a shareable incident report in Markdown or JSON format."""
+    alert = get_alert_by_id(alert_id)
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+
+    evidence = get_events_by_ids(alert.evidence_event_ids)
+    related_audit = [
+        row for row in get_audit_logs(limit=200) if row.alert_id == alert.id
+    ]
+
+    if format == "json":
+        return {
+            "alert": alert.model_dump(),
+            "evidence_events": [e.model_dump() for e in evidence],
+            "audit_history": [r.model_dump() for r in related_audit],
+        }
+
+    lines = [
+        f"# VoidTrace Incident Report — {alert.id}",
+        "",
+        f"- **Attack Type:** `{alert.attack_type}`",
+        f"- **Severity:** `{alert.severity.upper()}` (**{alert.risk_score}/100**)",
+        f"- **Status:** `{alert.status}`",
+        f"- **Source IP:** `{alert.src_ip}`",
+        f"- **Detected At:** `{alert.created_at}`",
+        f"- **MITRE ATT&CK:** `{alert.mitre.technique_id}` — {alert.mitre.technique_name} (*{alert.mitre.tactic}*)",
+        "",
+        "## Score Breakdown",
+        f"- Rule points: `{alert.score_breakdown.rule_points}/50`",
+        f"- ML anomaly points: `{alert.score_breakdown.anomaly_points}/25`",
+        f"- Repetition / Kill-chain points: `{alert.score_breakdown.repetition_points}/15`",
+        f"- Target asset points: `{alert.score_breakdown.target_points}/10`",
+        "",
+        "## Explanation",
+        alert.explanation,
+        "",
+        "## Recommended Response Playbook",
+    ]
+    for i, action in enumerate(alert.recommended_actions, start=1):
+        lines.append(f"{i}. {action}")
+
+    lines.extend(["", f"## Correlated Evidence Events ({len(evidence)})"])
+    if evidence:
+        lines.append("| Time | Dst | Type | Bytes Out | Status | Snippet |")
+        lines.append("| :--- | :--- | :--- | ---: | :--- | :--- |")
+        for ev in evidence:
+            snip = (ev.payload_snippet or "").replace("|", "\\|").replace("\n", " ")[:60]
+            lines.append(
+                f"| {ev.timestamp} | {ev.dst_ip}:{ev.dst_port} | {ev.event_type} | "
+                f"{ev.bytes_out} | {ev.status} | `{snip}` |"
+            )
+    else:
+        lines.append("_No evidence rows found in local retention window._")
+
+    lines.extend(["", f"## Audit History ({len(related_audit)})"])
+    if related_audit:
+        for row in related_audit:
+            lines.append(
+                f"- `{row.timestamp}` **{row.actor}** `{row.action}` on `{row.target}` — {row.details}"
+            )
+    else:
+        lines.append("_No analyst response actions recorded yet._")
+
+    return PlainTextResponse(
+        content="\n".join(lines) + "\n",
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="voidtrace-{alert.id}.md"'},
+    )
 
 
 @router.post("/alerts/{alert_id}/block", dependencies=[Depends(control_rate_limiter.check)])
@@ -94,4 +188,34 @@ def resolve_alert(alert_id: str) -> dict:
         "alert_id": alert.id,
         "status": updated.status if updated else "resolved",
         "note": f"Alert {alert.id} marked as resolved.",
+    }
+
+
+@router.post("/alerts/{alert_id}/false-positive", dependencies=[Depends(control_rate_limiter.check)])
+def mark_false_positive(alert_id: str) -> dict:
+    """Mark an alert as a false positive (benign), adjust repetition count, and audit."""
+    alert = get_alert_by_id(alert_id)
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+
+    updated = update_alert_status(alert.id, "resolved")
+    record_false_positive(alert.src_ip)
+    insert_audit_log(
+        actor="analyst",
+        action="mark_false_positive",
+        target=alert.src_ip,
+        alert_id=alert.id,
+        details=(
+            f"Marked {alert.attack_type} alert {alert.id} as false positive "
+            f"(risk {alert.risk_score}/100) and reduced source repetition penalty."
+        ),
+    )
+    return {
+        "alert_id": alert.id,
+        "status": updated.status if updated else "resolved",
+        "false_positive": True,
+        "note": f"Alert {alert.id} marked as false positive and logged.",
     }

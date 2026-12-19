@@ -50,33 +50,50 @@ class AnomalyResult:
     score: float  # Normalized 0.0 (normal) to 1.0 (highly anomalous)
     features: dict[str, float]
     evidence_event_ids: list[str]
+    top_features: list[str]
 
 
 def _generate_normal_training_windows(
     n_samples: int = 800, seed: int = 42
 ) -> np.ndarray:
-    """Generate synthetic baseline 10s per-source-IP feature vectors."""
-    rng = np.random.default_rng(seed)
+    """Generate baseline 10s per-source-IP feature vectors from real normal events."""
+    import random
+    from app.simulator import _make_normal_event  # lazy import avoids circular dependency
 
-    event_count = rng.integers(1, 14, size=n_samples).astype(float)
-    failed_ratio = np.clip(rng.beta(1.1, 18.0, size=n_samples), 0.0, 0.35)
-    distinct_ports = np.clip(rng.integers(1, 5, size=n_samples), 1, event_count)
-    distinct_dst_hosts = np.clip(rng.integers(1, 4, size=n_samples), 1, event_count)
-    mean_bytes_out = np.clip(rng.normal(3800.0, 2600.0, size=n_samples), 120.0, 14000.0)
-    max_bytes_out = mean_bytes_out * rng.uniform(1.0, 2.2, size=n_samples)
-    request_rate = event_count / WINDOW_SECONDS
+    py_rng = random.Random(seed)
+    np_rng = np.random.default_rng(seed)
 
-    return np.column_stack(
-        [
-            event_count,
-            failed_ratio,
-            distinct_ports,
-            distinct_dst_hosts,
-            mean_bytes_out,
-            max_bytes_out,
-            request_rate,
-        ]
-    )
+    # Save & restore global random state so training stays deterministic
+    state = random.getstate()
+    random.seed(seed)
+    rows: list[list[float]] = []
+    try:
+        for _ in range(n_samples):
+            # Simulate a 10-second window for one internal host (1..10 events)
+            k = int(py_rng.randint(1, 10))
+            evts = [_make_normal_event() for _ in range(k)]
+            fail_cnt = sum(1 for e in evts if e.status == "fail")
+            ports = len({e.dst_port for e in evts})
+            hosts = len({e.dst_ip for e in evts})
+            bytes_list = [e.bytes_out for e in evts]
+            rows.append(
+                [
+                    float(k),
+                    fail_cnt / k,
+                    float(ports),
+                    float(hosts),
+                    float(np.mean(bytes_list)),
+                    float(np.max(bytes_list)),
+                    k / WINDOW_SECONDS,
+                ]
+            )
+    finally:
+        random.setstate(state)
+
+    # Add tiny jitter to avoid exact discrete collisions in tree splits
+    arr = np.array(rows, dtype=float)
+    arr[:, 4:6] = np.clip(arr[:, 4:6] + np_rng.normal(0.0, 40.0, size=(n_samples, 2)), 60.0, None)
+    return arr
 
 
 class AnomalyDetector:
@@ -189,6 +206,19 @@ class AnomalyDetector:
         normalized = (self._score_max - raw) / denom
         score = float(np.clip(normalized, 0.0, 1.0))
 
+        # Per-feature z-score attribution (which features deviated most from normal)
+        z_scores = vec_scaled[0]
+        ranked = sorted(
+            zip(FEATURE_NAMES, z_scores),
+            key=lambda pair: abs(pair[1]),
+            reverse=True,
+        )
+        top_features = [
+            f"{name} ({z:+.1f}σ)"
+            for name, z in ranked[:3]
+            if abs(z) >= 1.5
+        ]
+
         feature_dict = {
             "event_count": float(event_count),
             "failed_ratio": round(failed_ratio, 3),
@@ -203,4 +233,5 @@ class AnomalyDetector:
             score=round(score, 3),
             features=feature_dict,
             evidence_event_ids=evidence,
+            top_features=top_features,
         )

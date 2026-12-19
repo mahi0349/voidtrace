@@ -48,6 +48,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=10.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")
     try:
         yield conn
         conn.commit()
@@ -62,6 +63,8 @@ def init_db() -> None:
     """Create events, alerts, and blocklist tables if they do not exist."""
     with get_connection() as conn:
         cursor = conn.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
 
         cursor.execute(
             """
@@ -123,6 +126,16 @@ def init_db() -> None:
                 target TEXT NOT NULL,
                 alert_id TEXT,
                 details TEXT NOT NULL
+            )
+            """
+        )
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS allowlist (
+                ip TEXT PRIMARY KEY,
+                note TEXT NOT NULL,
+                added_at TEXT NOT NULL
             )
             """
         )
@@ -192,6 +205,26 @@ def get_events(limit: int = 100) -> list[Event]:
             (limit,),
         ).fetchall()
 
+    return [Event(**dict(row)) for row in rows]
+
+
+def get_events_by_ids(event_ids: list[str]) -> list[Event]:
+    """Return matching Event records ordered chronologically (oldest first)."""
+    if not event_ids:
+        return []
+    placeholders = ",".join("?" for _ in event_ids)
+    with get_connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT id, timestamp, src_ip, dst_ip, dst_port, protocol,
+                   event_type, bytes_in, bytes_out, status,
+                   username, payload_snippet, sim_label
+            FROM events
+            WHERE id IN ({placeholders})
+            ORDER BY timestamp ASC
+            """,
+            tuple(event_ids),
+        ).fetchall()
     return [Event(**dict(row)) for row in rows]
 
 
@@ -417,6 +450,67 @@ def reset_all_tables() -> None:
         conn.execute("DELETE FROM alerts")
         conn.execute("DELETE FROM blocklist")
         conn.execute("DELETE FROM audit_log")
+
+
+def prune_old_events(max_rows: int = 10_000) -> int:
+    """Keep only the newest `max_rows` events to bound SQLite growth."""
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            DELETE FROM events
+            WHERE id NOT IN (
+                SELECT id FROM events ORDER BY timestamp DESC LIMIT ?
+            )
+            """,
+            (max_rows,),
+        )
+        return cursor.rowcount
+
+
+def get_alert_counts_by_ip() -> dict[str, int]:
+    """Return historical alert counts grouped by source IP for warm startup."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT src_ip, COUNT(*) AS cnt FROM alerts GROUP BY src_ip"
+        ).fetchall()
+    return {row["src_ip"]: int(row["cnt"]) for row in rows}
+
+
+def is_ip_allowlisted(ip: str) -> bool:
+    """Return True if an IP is on the trusted allowlist."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM allowlist WHERE ip = ? LIMIT 1",
+            (ip,),
+        ).fetchone()
+    return row is not None
+
+
+def add_to_allowlist(ip: str, note: str = "Trusted host") -> dict:
+    """Insert or replace a trusted IP in the allowlist table."""
+    added_at = _utc_now_iso()
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO allowlist (ip, note, added_at) VALUES (?, ?, ?)",
+            (ip, note, added_at),
+        )
+    return {"ip": ip, "note": note, "added_at": added_at}
+
+
+def get_allowlist() -> list[dict]:
+    """Return all allowlisted trusted IPs ordered newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT ip, note, added_at FROM allowlist ORDER BY added_at DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def remove_from_allowlist(ip: str) -> bool:
+    """Remove an IP from the allowlist; return True if it existed."""
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM allowlist WHERE ip = ?", (ip,))
+        return cursor.rowcount > 0
 
 
 def get_stats_data() -> StatsResponse:

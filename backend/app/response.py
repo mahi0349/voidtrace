@@ -41,6 +41,18 @@ PLAYBOOKS: dict[str, list[str]] = {
         "P2 — Check web server logs for HTTP 200 responses indicating potential compromise.",
         "P3 — Rotate database/application credentials if data exposure is suspected.",
     ],
+    "dns_tunneling": [
+        "P1 — Isolate the internal host issuing high-entropy DNS queries.",
+        "P1 — Block the suspicious parent domain / resolver egress path.",
+        "P2 — Inspect DNS query logs for encoded payloads or staged exfiltration.",
+        "P3 — Enforce DNS filtering and rate-limiting on internal resolvers.",
+    ],
+    "c2_beaconing": [
+        "P1 — Isolate the internal host maintaining periodic external callbacks.",
+        "P1 — Block outbound traffic to the external command-and-control IP.",
+        "P2 — Capture process and persistence artifacts on the affected endpoint.",
+        "P3 — Rotate credentials used on the host and monitor sibling endpoints.",
+    ],
     "anomaly": [
         "P1 — Keep the source IP under heightened monitoring and rate-limit bursts.",
         "P2 — Compare observed event volume, port spread, and byte counts against host baseline.",

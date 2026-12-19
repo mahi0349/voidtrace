@@ -32,6 +32,16 @@ MITRE_MAPPINGS: dict[str, MitreMapping] = {
         technique_id="T1190",
         technique_name="Exploit Public-Facing Application",
     ),
+    "dns_tunneling": MitreMapping(
+        tactic="Command and Control",
+        technique_id="T1071.004",
+        technique_name="Application Layer Protocol: DNS",
+    ),
+    "c2_beaconing": MitreMapping(
+        tactic="Command and Control",
+        technique_id="T1071",
+        technique_name="Application Layer Protocol: Beaconing",
+    ),
     "anomaly": MitreMapping(
         tactic="Discovery",
         technique_id="T1046",

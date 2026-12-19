@@ -52,6 +52,14 @@ ATTACK_INTENT: dict[str, str] = {
         "Exploit input-handling flaws in the public-facing web application to read data, "
         "inject scripts, traverse directories, or execute commands."
     ),
+    "dns_tunneling": (
+        "Encode data or command-and-control traffic inside DNS subdomain queries "
+        "to bypass traditional outbound firewall rules."
+    ),
+    "c2_beaconing": (
+        "Maintain regular automated check-ins with an external command-and-control "
+        "server to receive instructions or stage exfiltration."
+    ),
     "anomaly": (
         "Probe or interact with internal systems in a pattern that deviates sharply from "
         "the learned baseline behavior."
@@ -78,6 +86,14 @@ ATTACK_IMPACT: dict[str, str] = {
     "web_attack": (
         "Successful exploitation can expose database contents, hijack user sessions, read "
         "sensitive server files, or allow remote code execution."
+    ),
+    "dns_tunneling": (
+        "Sensitive internal data could be silently leaked over DNS port 53, which is "
+        "commonly permitted out of restricted networks."
+    ),
+    "c2_beaconing": (
+        "An active beacon suggests a potentially compromised internal host awaiting "
+        "further attacker commands or ransomware deployment."
     ),
     "anomaly": (
         "Unreviewed behavioral outliers can represent early-stage intrusion, misconfigured "
@@ -124,6 +140,7 @@ def build_template_explanation(
     risk_score: int,
     severity: str,
     breakdown: ScoreBreakdown,
+    top_features: Optional[list[str]] = None,
 ) -> str:
     """Build a deterministic 5-section explanation grounded strictly in evidence."""
     mitre = get_mitre_mapping(attack_type)
@@ -153,6 +170,8 @@ def build_template_explanation(
     if event.payload_snippet:
         snippet = "".join(ch if ch.isprintable() else " " for ch in event.payload_snippet)[:80].strip()
         evidence_parts.append(f'matched_payload="{snippet}"')
+    if top_features:
+        evidence_parts.append(f"top_ml_deviations=[{', '.join(top_features)}]")
 
     why = (
         f"Evidence in the active detection window showed {', '.join(evidence_parts)}. "
