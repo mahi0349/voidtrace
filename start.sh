@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command launcher for VoidTrace / SentinelX (Linux/macOS)
+# One-command launcher for VoidTrace (Linux/macOS)
 # Pass "demo" to open http://localhost:5173/?demo=1 (auto-starts mixed scenario).
 set -euo pipefail
 cd "$(dirname "$0")"

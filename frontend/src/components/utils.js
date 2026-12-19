@@ -1,5 +1,5 @@
 /**
- * Shared formatting helpers and SOC severity styles for SentinelX.
+ * Shared formatting helpers and SOC severity styles for VoidTrace.
  */
 
 export const SEVERITY_STYLES = {

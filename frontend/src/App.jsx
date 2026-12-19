@@ -374,7 +374,7 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  Sentinel<span className="text-cyan-400">X</span>
+                  Void<span className="text-cyan-400">Trace</span>
                 </h1>
                 <span className="hidden sm:inline-block rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
                   SOC
@@ -522,7 +522,7 @@ export default function App() {
             Simulation mode - no real network traffic is monitored or attacked.
           </span>
           <span className="text-slate-500">
-            SentinelX SOC Console · Synthetic telemetry only · Safe by design
+            VoidTrace SOC Console · Synthetic telemetry only · Safe by design
           </span>
         </div>
       </footer>

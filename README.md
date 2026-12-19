@@ -1,4 +1,4 @@
-# VoidTrace / SentinelX
+# VoidTrace
 
 **AI-Assisted Network Intrusion Detection & Threat Analysis Platform**  
 Built for Problem Statement 9: *"Design a System for Intrusion Detection"*.
@@ -25,7 +25,7 @@ flowchart LR
     Explain --> Resp["Playbook + Optional Auto-Block"]
     Resp --> DB
     DB --> API["FastAPI REST + WebSocket /ws/stream"]
-    API --> UI["SentinelX React SOC Dashboard (Vite + Tailwind + Chart.js)"]
+    API --> UI["VoidTrace React SOC Dashboard (Vite + Tailwind + Chart.js)"]
 ```
 
 ## Key Features

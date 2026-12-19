@@ -1,5 +1,5 @@
 @echo off
-REM One-command launcher for VoidTrace / SentinelX (Windows)
+REM One-command launcher for VoidTrace (Windows)
 REM Pass "demo" as the first argument to auto-open ?demo=1 and start the mixed demo.
 setlocal
 cd /d "%~dp0"

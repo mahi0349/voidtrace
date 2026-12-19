@@ -1,4 +1,4 @@
-# SentinelX / VoidTrace — 8-Slide Presentation Outline
+# VoidTrace — 8-Slide Presentation Outline
 
 Mapped directly to the Hackathon Judging Criteria (Problem Statement 9: *Design a System for Intrusion Detection*).
 
@@ -9,7 +9,7 @@ Mapped directly to the Hackathon Judging Criteria (Problem Statement 9: *Design 
 - Enterprise SIEMs are costly, complex, and produce opaque alert storms.
 - **Need:** An affordable, explainable, safe-to-test SOC console that tells analysts *what happened, why it matters, and what to do first*.
 
-### Slide 2 — Our Solution: SentinelX (VoidTrace) *(Presentation: 10 pts)*
+### Slide 2 — Our Solution: VoidTrace *(Presentation: 10 pts)*
 - Full-stack real-time IDS & Threat Analysis platform built with FastAPI + scikit-learn + React/Tailwind/Chart.js.
 - **One-click Demo Mode** (`start.bat demo` / `?demo=1`).
 - Highlights: Live telemetry, hybrid detection, explainable scoring, MITRE mapping, simulated auto-response, audit trail.

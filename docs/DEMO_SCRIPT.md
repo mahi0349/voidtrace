@@ -1,4 +1,4 @@
-# SentinelX / VoidTrace — 3-Minute Live Demo Script
+# VoidTrace — 3-Minute Live Demo Script
 
 **Goal:** Show safe, real-time intrusion detection, explainable scoring, simulated containment, and measurable accuracy in under 3 minutes.
 
@@ -10,7 +10,7 @@
 ---
 
 ## 0:00 – 0:25 | Hook & Safety Guarantee
-- **Say:** *"Small IT teams can't afford enterprise SIEMs, and raw IDS logs are noisy and hard to explain. Meet **SentinelX (VoidTrace)** — a hybrid, explainable intrusion detection console."*
+- **Say:** *"Small IT teams can't afford enterprise SIEMs, and raw IDS logs are noisy and hard to explain. Meet **VoidTrace** — a hybrid, explainable intrusion detection console."*
 - **Point at:** Footer badge (`Simulation mode - no real network traffic is monitored or attacked.`) and top-bar status pill.
 - **Say:** *"Everything runs locally on synthetic RFC 1918 / TEST-NET traffic — verified by a startup safety assertion — so it's 100% safe to demo."*
 

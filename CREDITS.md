@@ -1,6 +1,6 @@
 # Credits, Open-Source Libraries & AI Assistance
 
-VoidTrace / SentinelX uses only open-source libraries, public taxonomies, optional free-tier APIs, and 100% synthetic local data.
+VoidTrace uses only open-source libraries, public taxonomies, optional free-tier APIs, and 100% synthetic local data.
 
 ## Backend (Python)
 - **FastAPI** — Web framework & OpenAPI validation (MIT License) — https://fastapi.tiangolo.com
