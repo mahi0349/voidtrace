@@ -6,13 +6,28 @@ the VOIDTRACE_DB_PATH environment variable (e.g. when swapping to another path
 or migrating to PostgreSQL in a production deployment).
 """
 
+import json
 import os
 import sqlite3
-from pathlib import Path
-from typing import Iterator
+import uuid
 from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator, Optional
 
-from app.models import Event, RiskTimelinePoint, StatsResponse, TopSource
+from app.models import (
+    Alert,
+    AlertStatus,
+    AuditLogEntry,
+    BlocklistEntry,
+    Event,
+    MitreMapping,
+    RiskTimelinePoint,
+    ScoreBreakdown,
+    Severity,
+    StatsResponse,
+    TopSource,
+)
 
 
 DEFAULT_DB_PATH = (
@@ -98,6 +113,20 @@ def init_db() -> None:
             """
         )
 
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id TEXT PRIMARY KEY,
+                timestamp TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL,
+                alert_id TEXT,
+                details TEXT NOT NULL
+            )
+            """
+        )
+
         # Helpful indexes for dashboard queries
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp DESC)"
@@ -113,6 +142,9 @@ def init_db() -> None:
         )
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_log(timestamp DESC)"
         )
 
 
@@ -171,6 +203,211 @@ def is_ip_blocked(ip: str) -> bool:
             (ip,),
         ).fetchone()
     return row is not None
+
+
+def _row_to_alert(row: sqlite3.Row) -> Alert:
+    """Deserialize a SQLite alerts row into an Alert Pydantic model."""
+    return Alert(
+        id=row["id"],
+        created_at=row["created_at"],
+        src_ip=row["src_ip"],
+        attack_type=row["attack_type"],
+        severity=row["severity"],
+        risk_score=int(row["risk_score"]),
+        score_breakdown=ScoreBreakdown(**json.loads(row["score_breakdown_json"])),
+        mitre=MitreMapping(**json.loads(row["mitre_json"])),
+        evidence_event_ids=json.loads(row["evidence_event_ids_json"]),
+        explanation=row["explanation"],
+        recommended_actions=json.loads(row["recommended_actions_json"]),
+        status=row["status"],
+    )
+
+
+def upsert_alert(alert: Alert) -> None:
+    """Insert a new alert or update an existing merged alert by ID."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO alerts (
+                id, created_at, src_ip, attack_type, severity, risk_score,
+                score_breakdown_json, mitre_json, evidence_event_ids_json,
+                explanation, recommended_actions_json, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                alert.id,
+                alert.created_at,
+                alert.src_ip,
+                alert.attack_type,
+                alert.severity,
+                alert.risk_score,
+                json.dumps(alert.score_breakdown.model_dump()),
+                json.dumps(alert.mitre.model_dump()),
+                json.dumps(alert.evidence_event_ids),
+                alert.explanation,
+                json.dumps(alert.recommended_actions),
+                alert.status,
+            ),
+        )
+
+
+def get_alerts(
+    severity: Optional[Severity] = None,
+    status: Optional[AlertStatus] = None,
+    limit: int = 100,
+) -> list[Alert]:
+    """Return alerts filtered by optional severity and status, newest first."""
+    clauses: list[str] = []
+    params: list = []
+
+    if severity is not None:
+        clauses.append("severity = ?")
+        params.append(severity)
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(status)
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(limit)
+
+    with get_connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT id, created_at, src_ip, attack_type, severity, risk_score,
+                   score_breakdown_json, mitre_json, evidence_event_ids_json,
+                   explanation, recommended_actions_json, status
+            FROM alerts
+            {where_sql}
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            tuple(params),
+        ).fetchall()
+
+    return [_row_to_alert(row) for row in rows]
+
+
+def get_alert_by_id(alert_id: str) -> Optional[Alert]:
+    """Return a single alert by ID, or None if not found."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT id, created_at, src_ip, attack_type, severity, risk_score,
+                   score_breakdown_json, mitre_json, evidence_event_ids_json,
+                   explanation, recommended_actions_json, status
+            FROM alerts
+            WHERE id = ?
+            LIMIT 1
+            """,
+            (alert_id,),
+        ).fetchone()
+    return _row_to_alert(row) if row else None
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def update_alert_status(alert_id: str, status: AlertStatus) -> Optional[Alert]:
+    """Update status ('open'|'blocked'|'resolved') on an alert and return it."""
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE alerts SET status = ? WHERE id = ?",
+            (status, alert_id),
+        )
+    return get_alert_by_id(alert_id)
+
+
+def add_to_blocklist(
+    ip: str, reason: str, alert_id: Optional[str] = None
+) -> BlocklistEntry:
+    """Insert or replace an IP entry in the simulated blocklist table."""
+    entry = BlocklistEntry(
+        ip=ip,
+        reason=reason,
+        alert_id=alert_id,
+        blocked_at=_utc_now_iso(),
+    )
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO blocklist (ip, reason, alert_id, blocked_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (entry.ip, entry.reason, entry.alert_id, entry.blocked_at),
+        )
+    return entry
+
+
+def get_blocklist() -> list[BlocklistEntry]:
+    """Return all currently blocked IPs ordered newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT ip, reason, alert_id, blocked_at
+            FROM blocklist
+            ORDER BY blocked_at DESC
+            """
+        ).fetchall()
+    return [BlocklistEntry(**dict(row)) for row in rows]
+
+
+def remove_from_blocklist(ip: str) -> bool:
+    """Delete an IP from the simulated blocklist; return True if it existed."""
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM blocklist WHERE ip = ?", (ip,))
+        return cursor.rowcount > 0
+
+
+def insert_audit_log(
+    actor: str,
+    action: str,
+    target: str,
+    details: str,
+    alert_id: Optional[str] = None,
+) -> AuditLogEntry:
+    """Persist an immutable audit trail entry for simulated response actions."""
+    entry = AuditLogEntry(
+        id=f"aud-{uuid.uuid4().hex[:12]}",
+        timestamp=_utc_now_iso(),
+        actor=actor,
+        action=action,
+        target=target,
+        alert_id=alert_id,
+        details=details,
+    )
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO audit_log (id, timestamp, actor, action, target, alert_id, details)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                entry.id,
+                entry.timestamp,
+                entry.actor,
+                entry.action,
+                entry.target,
+                entry.alert_id,
+                entry.details,
+            ),
+        )
+    return entry
+
+
+def get_audit_logs(limit: int = 200) -> list[AuditLogEntry]:
+    """Return audit log entries ordered newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, timestamp, actor, action, target, alert_id, details
+            FROM audit_log
+            ORDER BY timestamp DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [AuditLogEntry(**dict(row)) for row in rows]
 
 
 def get_stats_data() -> StatsResponse:

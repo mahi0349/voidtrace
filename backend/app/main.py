@@ -5,6 +5,7 @@ mounts all contract REST routers, exposes the live /ws/stream endpoint, and stop
 the background simulator cleanly on shutdown.
 """
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
@@ -12,17 +13,23 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import alerts, blocklist, events, health, simulate, stats
+from app.detection import init_detection
+from app.routers import alerts, audit, blocklist, events, health, simulate, stats
 from app.simulator import simulator
 from app.stream import ws_manager
 
 load_dotenv()
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize SQLite tables on startup and stop simulator on shutdown."""
+    """Initialize SQLite tables and train IsolationForest on startup."""
     init_db()
+    init_detection()
     yield
     await simulator.stop()
 
@@ -58,6 +65,7 @@ app.include_router(events.router)
 app.include_router(alerts.router)
 app.include_router(blocklist.router)
 app.include_router(stats.router)
+app.include_router(audit.router)
 
 
 @app.websocket("/ws/stream")

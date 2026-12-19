@@ -107,4 +107,22 @@ export function getStats() {
   return request('/api/stats');
 }
 
+/** GET /api/audit?limit=200 */
+export function getAuditLog(limit = 200) {
+  return request(`/api/audit?limit=${encodeURIComponent(limit)}`);
+}
+
+/** GET /api/settings/auto-block */
+export function getAutoBlockSetting() {
+  return request('/api/settings/auto-block');
+}
+
+/** POST /api/settings/auto-block */
+export function setAutoBlockSetting(enabled) {
+  return request('/api/settings/auto-block', {
+    method: 'POST',
+    body: JSON.stringify({ enabled: Boolean(enabled) }),
+  });
+}
+
 export { API_BASE };

@@ -133,3 +133,21 @@ class HealthResponse(BaseModel):
     service: str = "voidtrace-backend"
     phase: int = 0
     gemini_enabled: bool = False
+
+
+class AuditLogEntry(BaseModel):
+    """Audit trail entry for every simulated response or settings action."""
+
+    id: str
+    timestamp: str
+    actor: str
+    action: str
+    target: str
+    alert_id: Optional[str] = None
+    details: str
+
+
+class AutoBlockSetting(BaseModel):
+    """Toggle payload for automatic critical alert containment."""
+
+    enabled: bool
