@@ -151,7 +151,7 @@ def build_template_explanation(
         f"anomaly_score={anomaly_score:.2f}",
     ]
     if event.payload_snippet:
-        snippet = event.payload_snippet[:80]
+        snippet = "".join(ch if ch.isprintable() else " " for ch in event.payload_snippet)[:80].strip()
         evidence_parts.append(f'matched_payload="{snippet}"')
 
     why = (
@@ -246,6 +246,10 @@ def get_enhanced_explanation(alert: Alert) -> str:
 
     enhanced = _call_gemini_for_explanation(alert)
     if enhanced:
+        # Bound cache size so long sessions never leak memory.
+        if len(_gemini_cache) >= 500:
+            oldest_key = next(iter(_gemini_cache))
+            _gemini_cache.pop(oldest_key, None)
         _gemini_cache[alert.id] = enhanced
         return enhanced
 

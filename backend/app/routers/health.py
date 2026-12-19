@@ -13,6 +13,6 @@ def get_health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="voidtrace-backend",
-        phase=4,
+        phase=5,
         gemini_enabled=bool(os.getenv("GEMINI_API_KEY")),
     )

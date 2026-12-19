@@ -1,7 +1,7 @@
 """Alerts query, explainability, and simulated incident response router."""
 
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.db import (
     add_to_blocklist,
@@ -12,6 +12,7 @@ from app.db import (
 )
 from app.explain import get_enhanced_explanation
 from app.models import Alert, AlertStatus, Severity
+from app.security import control_rate_limiter
 
 router = APIRouter(prefix="/api", tags=["alerts"])
 
@@ -41,7 +42,7 @@ def get_alert(alert_id: str) -> Alert:
     return alert
 
 
-@router.post("/alerts/{alert_id}/block")
+@router.post("/alerts/{alert_id}/block", dependencies=[Depends(control_rate_limiter.check)])
 def block_alert_source(alert_id: str) -> dict:
     """Simulated containment: add alert source IP to SQLite blocklist and mark alert blocked."""
     alert = get_alert_by_id(alert_id)
@@ -71,7 +72,7 @@ def block_alert_source(alert_id: str) -> dict:
     }
 
 
-@router.post("/alerts/{alert_id}/resolve")
+@router.post("/alerts/{alert_id}/resolve", dependencies=[Depends(control_rate_limiter.check)])
 def resolve_alert(alert_id: str) -> dict:
     """Mark an alert as resolved and record an audit log entry."""
     alert = get_alert_by_id(alert_id)

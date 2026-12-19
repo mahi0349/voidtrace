@@ -10,6 +10,7 @@ import {
   getHealth,
   getSimulationStatus,
   getStats,
+  resetDemo,
   resolveAlert,
   setAutoBlockSetting,
   startSimulation,
@@ -109,6 +110,19 @@ export default function App() {
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  // Auto-start mixed demo scenario when ?demo=1 is present in the URL.
+  const demoStartedRef = useRef(false);
+  useEffect(() => {
+    if (loading || demoStartedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === '1' && health?.status === 'ok') {
+      demoStartedRef.current = true;
+      startSimulation('mixed', 4)
+        .then((res) => setSimStatus(res))
+        .catch(() => {});
+    }
+  }, [loading, health]);
 
   // Poll health, sim status, blocklist & audit lightly so auto-block changes appear live
   useEffect(() => {
@@ -237,6 +251,25 @@ export default function App() {
       await refreshAuditAndBlocklist();
     } catch (err) {
       setSimError(err instanceof Error ? err.message : 'Failed to update auto-block setting');
+    } finally {
+      setSimBusy(false);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    setSimBusy(true);
+    setSimError('');
+    try {
+      await resetDemo();
+      eventQueueRef.current = [];
+      alertQueueRef.current = [];
+      pendingStatsRef.current = null;
+      setSelectedAlert(null);
+      setActionMessage('');
+      setNewAlertIds(new Set());
+      await refreshAll();
+    } catch (err) {
+      setSimError(err instanceof Error ? err.message : 'Failed to reset demo');
     } finally {
       setSimBusy(false);
     }
@@ -403,6 +436,7 @@ export default function App() {
           simStatus={simStatus}
           onStart={handleStartSim}
           onStop={handleStopSim}
+          onReset={handleResetDemo}
           busy={simBusy}
           error={simError}
           autoBlockCritical={autoBlockCritical}

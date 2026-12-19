@@ -45,6 +45,16 @@ class ConnectionManager:
         for ws in dead:
             self.disconnect(ws)
 
+    async def close_all(self) -> None:
+        """Close all connected WebSocket clients cleanly on shutdown."""
+        for ws in list(self._connections):
+            try:
+                await ws.close(code=1001, reason="Server shutting down")
+            except Exception:
+                pass
+            finally:
+                self.disconnect(ws)
+
 
 # Singleton manager shared by main.py and the background simulator.
 ws_manager = ConnectionManager()

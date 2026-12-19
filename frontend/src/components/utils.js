@@ -84,6 +84,21 @@ export function formatBytes(bytes) {
   return `${n} B`;
 }
 
+/**
+ * Defense-in-depth text sanitizer for untrusted payload_snippet strings.
+ * React escapes JSX automatically; this also strips control characters and
+ * truncates overly long snippets before rendering or tooltip display.
+ */
+export function sanitizePayload(value, maxLen = 140) {
+  if (!value) return '';
+  const cleaned = String(value)
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/</g, '\u2039')
+    .replace(/>/g, '\u203a')
+    .trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen)}…` : cleaned;
+}
+
 export function deriveThreatLevel(alerts) {
   const open = (alerts || []).filter((a) => a.status === 'open');
   if (open.length === 0) {

@@ -111,10 +111,20 @@ def _is_internal_ip(ip: str) -> bool:
         return False
 
 
+MAX_TRACKED_KEYS = 2000
+
+
 def _prune(window: deque, cutoff: float) -> None:
     """Evict entries older than `cutoff` epoch seconds from the left of a deque."""
     while window and window[0][0] < cutoff:
         window.popleft()
+
+
+def _cap_dict_size(store: dict, max_keys: int = MAX_TRACKED_KEYS) -> None:
+    """Bound in-memory dict growth by dropping oldest entries when over capacity."""
+    if len(store) >= max_keys:
+        for old_key in list(store.keys())[: max_keys // 4]:
+            store.pop(old_key, None)
 
 
 @dataclass
@@ -183,6 +193,7 @@ class RuleEngine:
             return None
 
         cfg = self.config["brute_force"]
+        _cap_dict_size(self._failed_logins)
         window = self._failed_logins.setdefault(event.src_ip, deque())
         _prune(window, ts - cfg["window_sec"])
 
@@ -220,6 +231,7 @@ class RuleEngine:
 
     def _check_port_scan(self, event: Event, ts: float) -> Optional[RuleMatch]:
         cfg = self.config["port_scan"]
+        _cap_dict_size(self._port_history)
         window = self._port_history.setdefault(event.src_ip, deque())
         _prune(window, ts - cfg["window_sec"])
 
@@ -245,10 +257,12 @@ class RuleEngine:
         cfg = self.config["dos_flood"]
         cutoff = ts - cfg["window_sec"]
 
+        _cap_dict_size(self._src_requests)
         src_win = self._src_requests.setdefault(event.src_ip, deque())
         _prune(src_win, cutoff)
         src_win.append((ts, event.id))
 
+        _cap_dict_size(self._dst_requests)
         dst_win = self._dst_requests.setdefault(event.dst_ip, deque())
         _prune(dst_win, cutoff)
         dst_win.append((ts, event.id))

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { EVENT_STATUS_STYLES, formatBytes, formatTime } from './utils.js';
+import { EVENT_STATUS_STYLES, formatBytes, formatTime, sanitizePayload } from './utils.js';
 
 const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
   return (
@@ -59,7 +59,11 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
                       ? 'bg-amber-950/15'
                       : '';
                 return (
-                  <tr key={ev.id} className={`hover:bg-slate-800/40 ${rowTint}`}>
+                  <tr
+                    key={ev.id}
+                    title={ev.payload_snippet ? sanitizePayload(ev.payload_snippet) : undefined}
+                    className={`hover:bg-slate-800/40 ${rowTint}`}
+                  >
                     <td className="py-1.5 px-3 text-slate-400 whitespace-nowrap">
                       {formatTime(ev.timestamp)}
                     </td>

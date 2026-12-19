@@ -410,6 +410,15 @@ def get_audit_logs(limit: int = 200) -> list[AuditLogEntry]:
     return [AuditLogEntry(**dict(row)) for row in rows]
 
 
+def reset_all_tables() -> None:
+    """Clear events, alerts, blocklist, and audit_log for a fresh demo run."""
+    with get_connection() as conn:
+        conn.execute("DELETE FROM events")
+        conn.execute("DELETE FROM alerts")
+        conn.execute("DELETE FROM blocklist")
+        conn.execute("DELETE FROM audit_log")
+
+
 def get_stats_data() -> StatsResponse:
     """Compute aggregate dashboard metrics from SQLite tables."""
     with get_connection() as conn:

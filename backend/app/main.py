@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.db import init_db
 from app.detection import init_detection
 from app.routers import alerts, audit, blocklist, events, health, simulate, stats
-from app.simulator import simulator
+from app.simulator import assert_safe_ip_pools, simulator
 from app.stream import ws_manager
 
 load_dotenv()
@@ -23,15 +23,20 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
+logger = logging.getLogger("voidtrace.main")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize SQLite tables and train IsolationForest on startup."""
+    """Validate safe IP pools, initialize DB, train ML on startup; shut down cleanly."""
+    assert_safe_ip_pools()
+    logger.info("Safety assertion passed: simulator IP pools are strictly private/TEST-NET.")
     init_db()
     init_detection()
     yield
     await simulator.stop()
+    await ws_manager.close_all()
+    logger.info("VoidTrace shutdown complete.")
 
 
 app = FastAPI(
@@ -54,8 +59,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept"],
 )
 
 # Mount REST API routers

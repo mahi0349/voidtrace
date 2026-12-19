@@ -190,6 +190,11 @@ class DetectionEngine:
             return updated
 
         # Brand new alert
+        if len(self._active_alerts) >= 2000:
+            self._active_alerts.clear()
+        if len(self._src_alert_counts) >= 2000:
+            for old_ip in list(self._src_alert_counts.keys())[:500]:
+                self._src_alert_counts.pop(old_ip, None)
         self._src_alert_counts[event.src_ip] = prior_count + 1
         alert_id = f"alt-{uuid.uuid4().hex[:12]}"
         explanation = build_template_explanation(

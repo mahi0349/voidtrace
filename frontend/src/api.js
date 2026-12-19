@@ -125,4 +125,9 @@ export function setAutoBlockSetting(enabled) {
   });
 }
 
+/** POST /api/reset */
+export function resetDemo() {
+  return request('/api/reset', { method: 'POST' });
+}
+
 export { API_BASE };

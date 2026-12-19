@@ -9,6 +9,7 @@ SAFETY NOTICE:
 """
 
 import asyncio
+import ipaddress
 import random
 import time
 import uuid
@@ -32,6 +33,33 @@ INTERNAL_SERVERS = {
 }
 EXTERNAL_NORMAL_IPS = [f"198.51.100.{i}" for i in range(10, 120)]
 EXTERNAL_ATTACKER_IPS = [f"203.0.113.{i}" for i in range(10, 90)]
+
+# Allowed safe ranges: RFC 1918 private + RFC 5737 documentation/TEST-NET blocks.
+SAFE_SIMULATION_NETWORKS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("192.0.2.0/24"),
+    ipaddress.ip_network("198.51.100.0/24"),
+    ipaddress.ip_network("203.0.113.0/24"),
+)
+
+
+def assert_safe_ip_pools() -> None:
+    """Startup safety assertion: simulator IPs must stay strictly private/TEST-NET."""
+    all_ips = (
+        INTERNAL_HOSTS
+        + list(INTERNAL_SERVERS.values())
+        + EXTERNAL_NORMAL_IPS
+        + EXTERNAL_ATTACKER_IPS
+    )
+    for ip_str in all_ips:
+        addr = ipaddress.ip_address(ip_str)
+        if not any(addr in net for net in SAFE_SIMULATION_NETWORKS):
+            raise RuntimeError(
+                f"SAFETY VIOLATION: Simulator IP '{ip_str}' is outside allowed "
+                "RFC 1918 / RFC 5737 documentation ranges."
+            )
 
 COMMON_USERNAMES = ["admin", "root", "ubuntu", "dev", "ops", "backup", "service"]
 NORMAL_USERNAMES = ["alice", "bob", "carol", "dave", "eve", "frank", "grace"]

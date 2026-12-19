@@ -147,6 +147,9 @@ class AnomalyDetector:
             self.train()
 
         ts = _parse_ts(event.timestamp)
+        if len(self._windows) >= 2000 and event.src_ip not in self._windows:
+            oldest = next(iter(self._windows))
+            self._windows.pop(oldest, None)
         window = self._windows.setdefault(event.src_ip, deque())
         cutoff = ts - self.window_seconds
         while window and window[0][0] < cutoff:

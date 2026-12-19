@@ -14,6 +14,7 @@ export default function SimulatorPanel({
   simStatus,
   onStart,
   onStop,
+  onReset,
   busy = false,
   error = '',
   autoBlockCritical,
@@ -122,6 +123,18 @@ export default function SimulatorPanel({
           >
             Stop
           </button>
+
+          {onReset && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onReset}
+              title="Clear events, alerts, and blocklist for a fresh demo"
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-amber-500/50 hover:text-amber-200 transition-colors cursor-pointer disabled:opacity-40"
+            >
+              ↺ Reset
+            </button>
+          )}
 
           <button
             type="button"
