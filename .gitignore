@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database (keep data/.gitkeep tracked)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# Logs & OS noise
+*.log
+.DS_Store
+Thumbs.db
