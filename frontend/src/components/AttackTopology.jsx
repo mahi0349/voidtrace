@@ -2,14 +2,15 @@ import { memo, useMemo } from 'react';
 import { SEVERITY_STYLES } from './utils.js';
 
 const CORE_ASSETS = [
-  { ip: '10.0.0.5', label: 'WEB', role: '10.0.0.5', x: 560, y: 78 },
-  { ip: '10.0.0.8', label: 'DB', role: '10.0.0.8', x: 640, y: 150 },
-  { ip: '10.0.0.12', label: 'SSH', role: '10.0.0.12', x: 560, y: 222 },
-  { ip: '10.0.0.2', label: 'DNS', role: '10.0.0.2', x: 460, y: 112 },
-  { ip: '10.0.0.15', label: 'API', role: '10.0.0.15', x: 460, y: 188 },
+  { ip: '10.0.0.5', label: 'WEB', port: ':443', x: 640, y: 66 },
+  { ip: '10.0.0.2', label: 'DNS', port: ':53', x: 560, y: 112 },
+  { ip: '10.0.0.8', label: 'DB', port: ':5432', x: 688, y: 155 },
+  { ip: '10.0.0.15', label: 'API', port: ':8080', x: 560, y: 198 },
+  { ip: '10.0.0.12', label: 'SSH', port: ':22', x: 640, y: 244 },
 ];
 
 const ASSET_MAP = new Map(CORE_ASSETS.map((a) => [a.ip, a]));
+const SHIELD_HUB = { x: 390, y: 155 };
 
 const AttackTopology = memo(function AttackTopology({ events, alerts }) {
   const { sources, edges, blockedIps } = useMemo(() => {
@@ -17,17 +18,19 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
     const edgeMap = new Map();
     const srcMap = new Map();
 
-    // Seed severity from alerts
     const alertSeverity = new Map();
     for (const a of alerts || []) {
       const cur = alertSeverity.get(a.src_ip);
       if (!cur || a.risk_score > cur.risk) {
-        alertSeverity.set(a.src_ip, { severity: a.severity, risk: a.risk_score, status: a.status });
+        alertSeverity.set(a.src_ip, {
+          severity: a.severity,
+          risk: a.risk_score,
+          status: a.status,
+        });
       }
       if (a.status === 'blocked') blocked.add(a.src_ip);
     }
 
-    // Aggregate recent events (last 80) into unique src -> dst links
     for (const ev of (events || []).slice(0, 80)) {
       if (ev.status === 'blocked') blocked.add(ev.src_ip);
       const isExternalSrc = !ev.src_ip.startsWith('10.');
@@ -48,13 +51,16 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
       edgeMap.set(key, existing);
 
       if (!srcMap.has(ev.src_ip)) {
-        const meta = alertSeverity.get(ev.src_ip) || { severity: 'low', risk: 0, status: ev.status };
+        const meta = alertSeverity.get(ev.src_ip) || {
+          severity: 'low',
+          risk: 0,
+          status: ev.status,
+        };
         srcMap.set(ev.src_ip, { ip: ev.src_ip, ...meta, count: 0 });
       }
       srcMap.get(ev.src_ip).count += 1;
     }
 
-    // Also include alerted sources even if their events scrolled out of feed
     for (const [ip, meta] of alertSeverity.entries()) {
       if (!srcMap.has(ip)) {
         srcMap.set(ip, { ip, ...meta, count: 1 });
@@ -70,7 +76,7 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
 
     const srcList = Array.from(srcMap.values())
       .sort((a, b) => b.risk - a.risk || b.count - a.count)
-      .slice(0, 6);
+      .slice(0, 5);
 
     const allowedSrc = new Set(srcList.map((s) => s.ip));
     const filteredEdges = Array.from(edgeMap.values()).filter((e) => allowedSrc.has(e.src));
@@ -81,67 +87,147 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
   const srcPositions = new Map();
   sources.forEach((s, idx) => {
     const span = Math.max(sources.length - 1, 1);
-    const y = sources.length === 1 ? 150 : 52 + (idx / span) * 196;
-    srcPositions.set(s.ip, { x: 118, y });
+    const y = sources.length === 1 ? 155 : 54 + (idx / span) * 202;
+    srcPositions.set(s.ip, { x: 122, y });
   });
 
+  // Deduplicate internal hub -> asset links for active edges
+  const activeDsts = new Set(
+    edges
+      .filter((e) => e.status !== 'blocked' && !blockedIps.has(e.src))
+      .map((e) => e.dst),
+  );
+
   return (
-    <section aria-label="Live attack topology map" className="soc-panel rounded-2xl p-5 overflow-hidden">
-      <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-red-500/50 via-cyan-400/45 to-emerald-400/35" />
+    <section
+      aria-label="Live attack topology map"
+      className="soc-panel rounded-2xl p-5 overflow-hidden"
+    >
+      <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-red-500/45 via-cyan-400/55 to-emerald-400/35" />
+
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-100">
-            Live Attack Topology
+            Threat Vector Topology
           </h2>
           <p className="text-xs font-mono text-slate-400 mt-0.5">
-            Active external &amp; alerted sources → protected internal assets
+            External sources → VoidTrace inspection core → protected LAN assets
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs font-mono text-slate-300">
+
+        <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-300">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-0.5 bg-red-400 inline-block" /> High/Critical
+            <span className="w-2.5 h-0.5 bg-red-400 inline-block" /> Critical / High
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-0.5 bg-cyan-400 inline-block" /> Active
+            <span className="w-2.5 h-0.5 bg-amber-400 inline-block" /> Medium
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-0.5 bg-emerald-400/70 inline-block border-t border-dashed border-emerald-400" /> Blocked
+            <span className="w-2.5 h-0.5 bg-cyan-400 inline-block" /> Active Flow
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-0.5 bg-emerald-400/80 inline-block" /> Contained
           </span>
         </div>
       </div>
 
-      <div className="relative rounded-xl border border-slate-800/80 bg-[#040914]/90 overflow-hidden">
-        <svg viewBox="0 0 740 300" className="w-full h-[270px] sm:h-[310px]" role="img" aria-label="Network attack topology graph">
+      <div className="relative rounded-xl border border-cyan-500/15 bg-[#030711] overflow-hidden">
+        <svg
+          viewBox="0 0 780 310"
+          className="w-full h-[270px] sm:h-[305px]"
+          role="img"
+          aria-label="Minimal sci-fi network attack topology"
+        >
           <defs>
-            <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(34,211,238,0.18)" />
+            <radialGradient id="coreAura" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(34,211,238,0.22)" />
+              <stop offset="60%" stopColor="rgba(34,211,238,0.05)" />
               <stop offset="100%" stopColor="rgba(34,211,238,0)" />
             </radialGradient>
+            <pattern id="hudDots" width="20" height="20" patternUnits="userSpaceOnUse">
+              <circle cx="1.5" cy="1.5" r="0.7" fill="rgba(148,163,184,0.14)" />
+            </pattern>
             <style>{`
-              @keyframes flowDash {
-                to { stroke-dashoffset: -24; }
+              @keyframes sciFlow {
+                to { stroke-dashoffset: -28; }
               }
-              .topo-edge-anim {
-                stroke-dasharray: 6 6;
-                animation: flowDash 1.1s linear infinite;
+              @keyframes slowSpin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+              }
+              .sci-edge {
+                stroke-dasharray: 5 9;
+                animation: sciFlow 1.05s linear infinite;
+              }
+              .sci-ring {
+                transform-origin: ${SHIELD_HUB.x}px ${SHIELD_HUB.y}px;
+                animation: slowSpin 26s linear infinite;
               }
             `}</style>
           </defs>
 
-          {/* Subtle internal network zone ring */}
-          <circle cx="550" cy="150" r="118" fill="url(#hubGlow)" stroke="rgba(34,211,238,0.16)" strokeDasharray="4 6" />
-          <text x="550" y="25" textAnchor="middle" className="fill-cyan-400/70 font-mono text-[10px] font-semibold tracking-widest">
-            INTERNAL LAN (10.0.0.0/24)
+          {/* Subtle dot matrix */}
+          <rect width="780" height="310" fill="url(#hudDots)" />
+
+          {/* Minimal HUD corner brackets */}
+          <path d="M 14 26 L 14 14 L 28 14" fill="none" stroke="rgba(34,211,238,0.35)" strokeWidth="1.2" />
+          <path d="M 752 14 L 766 14 L 766 26" fill="none" stroke="rgba(34,211,238,0.35)" strokeWidth="1.2" />
+          <path d="M 14 284 L 14 296 L 28 296" fill="none" stroke="rgba(34,211,238,0.35)" strokeWidth="1.2" />
+          <path d="M 752 296 L 766 296 L 766 284" fill="none" stroke="rgba(34,211,238,0.35)" strokeWidth="1.2" />
+
+          {/* Zone Headers */}
+          <text x="122" y="26" textAnchor="middle" className="fill-slate-500 font-mono text-[9.5px] font-semibold tracking-[0.22em]">
+            INGRESS SOURCES
           </text>
-          <text x="118" y="25" textAnchor="middle" className="fill-slate-500 font-mono text-[10px] font-semibold tracking-widest">
-            THREAT SOURCES
+          <text x={SHIELD_HUB.x} y="26" textAnchor="middle" className="fill-cyan-400/75 font-mono text-[9.5px] font-semibold tracking-[0.22em]">
+            INSPECTION CORE
+          </text>
+          <text x="625" y="26" textAnchor="middle" className="fill-slate-400 font-mono text-[9.5px] font-semibold tracking-[0.22em]">
+            LAN 10.0.0.0/24
           </text>
 
-          {/* Edges */}
+          {/* Concentric minimal radar rings around Inspection Core */}
+          <circle cx={SHIELD_HUB.x} cy={SHIELD_HUB.y} r="96" fill="url(#coreAura)" />
+          <circle
+            cx={SHIELD_HUB.x}
+            cy={SHIELD_HUB.y}
+            r="82"
+            fill="none"
+            stroke="rgba(34,211,238,0.12)"
+            strokeWidth="1"
+            strokeDasharray="3 7"
+            className="sci-ring"
+          />
+          <circle
+            cx={SHIELD_HUB.x}
+            cy={SHIELD_HUB.y}
+            r="52"
+            fill="none"
+            stroke="rgba(34,211,238,0.20)"
+            strokeWidth="1"
+          />
+
+          {/* Static faint backbone links from Core -> Assets */}
+          {CORE_ASSETS.map((asset) => {
+            const isTargeted = activeDsts.has(asset.ip);
+            const pathD = `M ${SHIELD_HUB.x + 28} ${SHIELD_HUB.y} C ${SHIELD_HUB.x + 95} ${SHIELD_HUB.y}, ${asset.x - 95} ${asset.y}, ${asset.x - 28} ${asset.y}`;
+            return (
+              <path
+                key={`link-${asset.ip}`}
+                d={pathD}
+                fill="none"
+                stroke={isTargeted ? '#22d3ee' : 'rgba(148,163,184,0.14)'}
+                strokeWidth={isTargeted ? 1.8 : 1}
+                strokeOpacity={isTargeted ? 0.72 : 1}
+                className={isTargeted ? 'sci-edge' : ''}
+              />
+            );
+          })}
+
+          {/* Dynamic threat source -> Inspection Core vectors */}
           {edges.map((edge) => {
             const p1 = srcPositions.get(edge.src);
-            const p2 = ASSET_MAP.get(edge.dst);
-            if (!p1 || !p2) return null;
+            if (!p1) return null;
             const isBlocked = edge.status === 'blocked' || blockedIps.has(edge.src);
             const srcMeta = sources.find((s) => s.ip === edge.src);
             const sev = srcMeta?.severity || 'low';
@@ -152,69 +238,109 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
                 : sev === 'medium'
                   ? '#f59e0b'
                   : '#22d3ee';
-            const mx = (p1.x + p2.x) / 2;
-            const pathD = `M ${p1.x + 18} ${p1.y} C ${mx} ${p1.y}, ${mx} ${p2.y}, ${p2.x - 22} ${p2.y}`;
+            const pathD = `M ${p1.x + 68} ${p1.y} C ${p1.x + 145} ${p1.y}, ${SHIELD_HUB.x - 105} ${SHIELD_HUB.y}, ${SHIELD_HUB.x - 30} ${SHIELD_HUB.y}`;
             return (
-              <path
-                key={edge.key}
-                d={pathD}
-                fill="none"
-                stroke={stroke}
-                strokeWidth={Math.min(3.5, 1.4 + edge.count * 0.15)}
-                strokeOpacity={isBlocked ? 0.45 : 0.78}
-                className={isBlocked ? '' : 'topo-edge-anim'}
-              />
+              <g key={edge.key}>
+                {/* Soft base glow line */}
+                <path
+                  d={pathD}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={isBlocked ? 1 : 1.5}
+                  strokeOpacity={isBlocked ? 0.25 : 0.22}
+                />
+                {/* Animated data pulse */}
+                {!isBlocked && (
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={Math.min(3, 1.5 + edge.count * 0.12)}
+                    strokeOpacity={0.9}
+                    className="sci-edge"
+                  />
+                )}
+              </g>
             );
           })}
 
-          {/* Internal asset nodes */}
-          {CORE_ASSETS.map((asset) => (
-            <g key={asset.ip} transform={`translate(${asset.x}, ${asset.y})`}>
-              <circle r="21" fill="#091224" stroke="#22d3ee" strokeWidth="1.6" strokeOpacity="0.65" />
-              <text y="-2" textAnchor="middle" className="fill-cyan-200 font-mono text-[10px] font-bold">
-                {asset.label}
-              </text>
-              <text y="10" textAnchor="middle" className="fill-slate-400 font-mono text-[7.5px]">
-                {asset.ip.split('.').slice(2).join('.')}
-              </text>
-            </g>
-          ))}
+          {/* Central VoidTrace Hexagonal Shield Node */}
+          <g transform={`translate(${SHIELD_HUB.x}, ${SHIELD_HUB.y})`}>
+            <polygon
+              points="0,-30 26,-15 26,15 0,30 -26,15 -26,-15"
+              fill="#061020"
+              stroke="#22d3ee"
+              strokeWidth="1.6"
+            />
+            <polygon
+              points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"
+              fill="rgba(34,211,238,0.08)"
+              stroke="rgba(34,211,238,0.35)"
+              strokeWidth="1"
+            />
+            <text y="-2" textAnchor="middle" className="fill-cyan-200 font-mono text-[9px] font-bold tracking-wider">
+              VOID
+            </text>
+            <text y="9" textAnchor="middle" className="fill-cyan-400 font-mono text-[8px] font-semibold tracking-wider">
+              CORE
+            </text>
+          </g>
 
-          {/* Source nodes */}
+          {/* Protected LAN Asset Nodes */}
+          {CORE_ASSETS.map((asset) => {
+            const isTargeted = activeDsts.has(asset.ip);
+            return (
+              <g key={asset.ip} transform={`translate(${asset.x}, ${asset.y})`}>
+                <rect
+                  x="-28"
+                  y="-17"
+                  width="56"
+                  height="34"
+                  rx="8"
+                  fill="#071021"
+                  stroke={isTargeted ? '#22d3ee' : 'rgba(56,189,248,0.32)'}
+                  strokeWidth={isTargeted ? '1.6' : '1.1'}
+                />
+                <text y="-2" textAnchor="middle" className="fill-slate-100 font-mono text-[10px] font-bold">
+                  {asset.label}
+                </text>
+                <text y="10" textAnchor="middle" className="fill-cyan-300/75 font-mono text-[8px]">
+                  {asset.ip.split('.').slice(2).join('.')}{asset.port}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Threat Source Nodes */}
           {sources.length === 0 ? (
-            <text x="190" y="154" textAnchor="middle" className="fill-slate-500 font-mono text-xs">
-              Waiting for active hostile traffic…
+            <text x="165" y="159" textAnchor="middle" className="fill-slate-500 font-mono text-xs">
+              No active threat vectors
             </text>
           ) : (
             sources.map((src) => {
               const pos = srcPositions.get(src.ip);
               const style = SEVERITY_STYLES[src.severity] || SEVERITY_STYLES.low;
               const isBlocked = blockedIps.has(src.ip);
+              const accent = isBlocked ? '#34d399' : style.hex;
               return (
                 <g key={src.ip} transform={`translate(${pos.x}, ${pos.y})`}>
                   <rect
-                    x="-82"
-                    y="-14"
-                    width="102"
-                    height="28"
+                    x="-78"
+                    y="-15"
+                    width="146"
+                    height="30"
                     rx="7"
-                    fill="#081020"
-                    stroke={isBlocked ? '#34d399' : style.hex}
-                    strokeWidth="1.5"
+                    fill="#070e1c"
+                    stroke={accent}
+                    strokeWidth="1.3"
                     strokeOpacity={isBlocked ? 0.65 : 0.9}
                   />
-                  <circle
-                    cx="-70"
-                    cy="0"
-                    r="3.2"
-                    fill={isBlocked ? '#34d399' : style.hex}
-                  />
-                  <text
-                    x="-62"
-                    y="3.5"
-                    className="fill-slate-100 font-mono text-[9.5px] font-semibold"
-                  >
+                  <circle cx="-63" cy="0" r="3.5" fill={accent} />
+                  <text x="-53" y="3.5" className="fill-slate-100 font-mono text-[10px] font-semibold">
                     {src.ip}
+                  </text>
+                  <text x="58" y="3.5" textAnchor="end" className="fill-slate-400 font-mono text-[8.5px]">
+                    {isBlocked ? 'BLK' : src.risk > 0 ? `${src.risk}` : 'OK'}
                   </text>
                 </g>
               );

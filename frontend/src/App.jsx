@@ -548,10 +548,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col text-slate-100">
-      {/* Top Bar */}
+      {/* Unified Two-Tier Sticky Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#040812]/90 backdrop-blur-xl">
-        <div className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/35 to-transparent" />
-        <div className="mx-auto max-w-[1680px] px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        {/* Row 1: Brand, Status Strip & Quick Controls */}
+        <div className="mx-auto max-w-[1680px] px-5 pt-3 pb-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Logo & Tagline */}
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/25 via-sky-500/20 to-indigo-600/25 border border-cyan-400/45 flex items-center justify-center cyan-glow">
@@ -652,46 +652,12 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile / Tablet horizontal page navigation */}
-        <nav
-          aria-label="Mobile navigation"
-          className="lg:hidden flex items-center gap-1.5 overflow-x-auto soc-scroll px-4 pb-2.5"
-        >
-          {PAGES.map((p) => {
-            const active = activePage === p.id;
-            const badge = navBadge(p.id);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => navigateTo(p.id)}
-                className={`shrink-0 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/45'
-                    : 'text-slate-400 hover:text-slate-200 border border-slate-800/80 bg-slate-900/50'
-                }`}
-              >
-                {p.icon}
-                <span>{p.label}</span>
-                {badge !== null && (
-                  <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-
-      {/* Main Workspace: Desktop Sidebar + Dedicated Page Viewport */}
-      <div className="mx-auto w-full max-w-[1680px] px-4 lg:px-6 py-5 flex gap-6 flex-1">
-        {/* Left Navigation Rail (Desktop) */}
-        <aside aria-label="SOC navigation" className="hidden lg:flex flex-col w-60 shrink-0 gap-2">
-          <div className="soc-panel rounded-2xl p-2.5 space-y-1 sticky top-24">
-            <div className="px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-slate-500">
-              Navigation
-            </div>
+        {/* Row 2: Full-Width Underlined Tab Strip */}
+        <div className="border-t border-slate-800/60 bg-[#030711]/70">
+          <nav
+            aria-label="Primary SOC navigation"
+            className="mx-auto max-w-[1680px] px-5 flex items-center gap-1 overflow-x-auto soc-scroll"
+          >
             {PAGES.map((p) => {
               const active = activePage === p.id;
               const badge = navBadge(p.id);
@@ -700,120 +666,124 @@ export default function App() {
                   key={p.id}
                   type="button"
                   onClick={() => navigateTo(p.id)}
-                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all cursor-pointer text-left ${
+                  className={`relative shrink-0 flex items-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/10 text-cyan-200 border border-cyan-400/40 shadow-[0_0_14px_rgba(34,211,238,0.14)]'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40 border border-transparent'
+                      ? 'text-cyan-200'
+                      : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className={active ? 'text-cyan-300' : 'text-slate-500'}>{p.icon}</span>
-                    <span className="truncate">{p.label}</span>
-                  </span>
+                  <span className={active ? 'text-cyan-300' : 'text-slate-500'}>{p.icon}</span>
+                  <span>{p.label}</span>
                   {badge !== null && (
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
+                      className={`rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${
                         p.id === 'alerts' && openAlertCount > 0
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          : 'bg-slate-800/90 text-slate-300'
+                          : active
+                            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/35'
+                            : 'bg-slate-800/90 text-slate-300'
                       }`}
                     >
                       {badge}
                     </span>
                   )}
+                  {active && (
+                    <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-cyan-300 shadow-[0_0_10px_#22d3ee]" />
+                  )}
                 </button>
               );
             })}
-          </div>
-        </aside>
+          </nav>
+        </div>
+      </header>
 
-        {/* Active Page Content */}
-        <main key={activePage} className="animate-page-in flex-1 min-w-0 space-y-5">
-          {/* Page Header */}
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800/70 pb-3">
-            <div>
-              <h2 className="text-xl font-bold tracking-tight text-white">{pageMeta.label}</h2>
-              <p className="text-sm text-slate-400 mt-0.5">{pageMeta.subtitle}</p>
-            </div>
-            {activePage === 'overview' && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('alerts')}
-                  className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
-                >
-                  View Alerts ({alerts.length}) →
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('telemetry')}
-                  className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
-                >
-                  Live Topology &amp; Logs →
-                </button>
-              </div>
-            )}
+      {/* Full-Width Page Viewport */}
+      <main key={activePage} className="animate-page-in mx-auto w-full max-w-[1680px] px-5 py-5 space-y-5 flex-1">
+        {/* Page Header */}
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800/70 pb-3">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-white">{pageMeta.label}</h2>
+            <p className="text-sm text-slate-400 mt-0.5">{pageMeta.subtitle}</p>
           </div>
-
           {activePage === 'overview' && (
-            <div className="space-y-5">
-              <SimulatorPanel
-                simStatus={simStatus}
-                onStart={handleStartSim}
-                onStop={handleStopSim}
-                onReset={handleResetDemo}
-                busy={simBusy}
-                error={simError}
-                autoBlockCritical={autoBlockCritical}
-                onToggleAutoBlock={handleToggleAutoBlock}
-              />
-              <KpiCards stats={stats} alerts={alerts} loading={loading} />
-              <Charts stats={stats} />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigateTo('alerts')}
+                className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
+              >
+                View Alerts ({alerts.length}) →
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('telemetry')}
+                className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
+              >
+                Live Topology &amp; Logs →
+              </button>
             </div>
           )}
+        </div>
 
-          {activePage === 'alerts' && (
-            <AlertsTable
-              alerts={alerts}
-              newAlertIds={newAlertIds}
-              selectedAlertId={selectedAlert?.id}
-              onSelectAlert={handleSelectAlert}
+        {activePage === 'overview' && (
+          <div className="space-y-5">
+            <SimulatorPanel
+              simStatus={simStatus}
+              onStart={handleStartSim}
+              onStop={handleStopSim}
+              onReset={handleResetDemo}
+              busy={simBusy}
+              error={simError}
+              autoBlockCritical={autoBlockCritical}
+              onToggleAutoBlock={handleToggleAutoBlock}
             />
-          )}
+            <KpiCards stats={stats} alerts={alerts} loading={loading} />
+            <AttackTopology events={events} alerts={alerts} />
+            <Charts stats={stats} />
+          </div>
+        )}
 
-          {activePage === 'telemetry' && (
-            <div className="space-y-5">
-              <AttackTopology events={events} alerts={alerts} />
-              <EventFeed
-                events={events}
-                paused={feedPaused}
-                onTogglePause={() => setFeedPaused((p) => !p)}
-              />
-            </div>
-          )}
+        {activePage === 'alerts' && (
+          <AlertsTable
+            alerts={alerts}
+            newAlertIds={newAlertIds}
+            selectedAlertId={selectedAlert?.id}
+            onSelectAlert={handleSelectAlert}
+          />
+        )}
 
-          {activePage === 'incidents' && (
-            <IncidentsPanel
-              incidents={incidents}
-              onSelectAlert={handleSelectAlert}
-              onRefresh={refreshSecondary}
+        {activePage === 'telemetry' && (
+          <div className="space-y-5">
+            <AttackTopology events={events} alerts={alerts} />
+            <EventFeed
+              events={events}
+              paused={feedPaused}
+              onTogglePause={() => setFeedPaused((p) => !p)}
             />
-          )}
+          </div>
+        )}
 
-          {activePage === 'containment' && (
-            <div className="space-y-5">
-              <Blocklist
-                entries={blocklist}
-                onUnblock={handleUnblockIp}
-                busyIp={unblockBusyIp}
-              />
-              <AuditLog entries={auditLogs} onRefresh={refreshSecondary} />
-            </div>
-          )}
+        {activePage === 'incidents' && (
+          <IncidentsPanel
+            incidents={incidents}
+            onSelectAlert={handleSelectAlert}
+            onRefresh={refreshSecondary}
+          />
+        )}
 
-          {activePage === 'settings' && <SettingsPanel onChanged={refreshSecondary} />}
-        </main>
-      </div>
+        {activePage === 'containment' && (
+          <div className="space-y-5">
+            <Blocklist
+              entries={blocklist}
+              onUnblock={handleUnblockIp}
+              busyIp={unblockBusyIp}
+            />
+            <AuditLog entries={auditLogs} onRefresh={refreshSecondary} />
+          </div>
+        )}
+
+        {activePage === 'settings' && <SettingsPanel onChanged={refreshSecondary} />}
+      </main>
 
       {/* Footer safety badge */}
       <footer className="border-t border-slate-800/80 bg-[#040812]/90 px-5 py-3.5 mt-4">
