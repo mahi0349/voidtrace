@@ -9,7 +9,6 @@ const DEFAULT_WS_URL =
  */
 export function useStream({ url = DEFAULT_WS_URL, onMessage } = {}) {
   const [status, setStatus] = useState('connecting'); // 'connecting' | 'open' | 'closed' | 'error'
-  const [lastMessage, setLastMessage] = useState(null);
   const onMessageRef = useRef(onMessage);
 
   useEffect(() => {
@@ -38,7 +37,6 @@ export function useStream({ url = DEFAULT_WS_URL, onMessage } = {}) {
         if (cancelled) return;
         try {
           const parsed = JSON.parse(evt.data);
-          setLastMessage(parsed);
           if (onMessageRef.current) {
             onMessageRef.current(parsed);
           }
@@ -71,5 +69,5 @@ export function useStream({ url = DEFAULT_WS_URL, onMessage } = {}) {
     };
   }, [url]);
 
-  return { status, lastMessage };
+  return { status };
 }

@@ -25,22 +25,22 @@ const AlertsTable = memo(function AlertsTable({
 
   return (
     <section aria-label="Security alerts table" className="soc-panel rounded-xl flex flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-100">
             Security Alerts
           </h2>
-          <span className="text-[11px] font-mono text-slate-500">
-            ({filtered.length}{filtered.length !== alerts.length ? ` of ${alerts.length}` : ''})
+          <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-mono text-slate-300">
+            {filtered.length}{filtered.length !== alerts.length ? ` / ${alerts.length}` : ''}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <select
             aria-label="Filter alerts by severity"
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value)}
-            className="rounded-md border border-slate-700/80 bg-[#070c17] px-2 py-1 text-[11px] font-mono text-slate-200"
+            className="rounded-lg border border-slate-700/80 bg-[#070c17] px-3 py-1.5 text-xs font-mono text-slate-100"
           >
             <option value="">All severities</option>
             <option value="critical">Critical</option>
@@ -53,7 +53,7 @@ const AlertsTable = memo(function AlertsTable({
             aria-label="Filter alerts by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-slate-700/80 bg-[#070c17] px-2 py-1 text-[11px] font-mono text-slate-200"
+            className="rounded-lg border border-slate-700/80 bg-[#070c17] px-3 py-1.5 text-xs font-mono text-slate-100"
           >
             <option value="">All statuses</option>
             <option value="open">Open</option>
@@ -64,24 +64,24 @@ const AlertsTable = memo(function AlertsTable({
         </div>
       </div>
 
-      <div className="soc-scroll overflow-auto max-h-[380px]">
+      <div className="soc-scroll overflow-auto max-h-[580px]">
         {filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs font-mono text-slate-500">
+          <div className="p-12 text-center text-sm font-mono text-slate-400">
             {alerts.length === 0
-              ? 'No alerts detected yet. Hybrid rules + IsolationForest are monitoring incoming events.'
+              ? 'No alerts detected yet. Start a simulation or click Run Demo to monitor threats.'
               : 'No alerts match the selected filters.'}
           </div>
         ) : (
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 bg-[#080d18] text-slate-400 font-mono text-[11px] border-b border-slate-800 z-10">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead className="sticky top-0 bg-[#080d18] text-slate-300 font-mono text-xs border-b border-slate-800 z-10">
               <tr>
-                <th className="py-2 px-3 font-medium">Severity</th>
-                <th className="py-2 px-2 font-medium">Attack Type</th>
-                <th className="py-2 px-2 font-medium">Source IP</th>
-                <th className="py-2 px-2 font-medium w-28">Risk Score</th>
-                <th className="py-2 px-2 font-medium">MITRE</th>
-                <th className="py-2 px-2 font-medium">Time</th>
-                <th className="py-2 px-3 font-medium text-right">Status</th>
+                <th className="py-3 px-4 font-semibold">Severity</th>
+                <th className="py-3 px-3 font-semibold">Attack Type</th>
+                <th className="py-3 px-3 font-semibold">Source IP</th>
+                <th className="py-3 px-3 font-semibold w-36">Risk Score</th>
+                <th className="py-3 px-3 font-semibold">MITRE</th>
+                <th className="py-3 px-3 font-semibold">Time</th>
+                <th className="py-3 px-4 font-semibold text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
@@ -115,43 +115,43 @@ const AlertsTable = memo(function AlertsTable({
                       isSelected ? 'bg-cyan-500/15' : ''
                     } ${isNew ? 'animate-alert-in' : ''}`}
                   >
-                    <td className="py-2 px-3 whitespace-nowrap">
+                    <td className="py-3 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider ${sev.badge}`}
+                        className={`inline-flex items-center rounded border px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider ${sev.badge}`}
                       >
                         {sev.label}
                       </span>
                     </td>
-                    <td className="py-2 px-2 font-medium text-slate-100 whitespace-nowrap">
+                    <td className="py-3 px-3 font-semibold text-slate-100 whitespace-nowrap">
                       {formatAttackType(alert.attack_type)}
                     </td>
-                    <td className="py-2 px-2 font-mono text-cyan-200 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-sm text-cyan-200 whitespace-nowrap">
                       {alert.src_ip}
                     </td>
-                    <td className="py-2 px-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-20 h-2 rounded-full bg-slate-800 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${sev.bar}`}
                             style={{ width: `${Math.min(100, Math.max(0, alert.risk_score))}%` }}
                           />
                         </div>
-                        <span className={`font-mono text-[11px] font-bold ${sev.text}`}>
+                        <span className={`font-mono text-xs font-bold ${sev.text}`}>
                           {alert.risk_score}
                         </span>
                       </div>
                     </td>
-                    <td className="py-2.5 px-2 whitespace-nowrap">
-                      <span className="inline-flex rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <span className="inline-flex rounded border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 font-mono text-xs text-slate-200">
                         {alert.mitre?.technique_id || '—'}
                       </span>
                     </td>
-                    <td className="py-2 px-2 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                    <td className="py-3 px-3 font-mono text-xs text-slate-400 whitespace-nowrap">
                       {formatTime(alert.created_at)}
                     </td>
-                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${statusCls}`}
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase ${statusCls}`}
                       >
                         {alert.status}
                       </span>

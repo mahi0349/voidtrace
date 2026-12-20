@@ -124,6 +124,21 @@ input[type="range"].soc-slider::-moz-range-thumb {
   }
 }
 
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: pageFadeIn 0.18s ease-out;
+}
+
 .animate-alert-in {
   animation: alertSlideIn 1.05s cubic-bezier(0.22, 1, 0.36, 1);
 }

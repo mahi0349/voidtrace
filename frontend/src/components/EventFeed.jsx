@@ -52,28 +52,28 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
     <section aria-label="Live event feed and log explorer" className="soc-panel rounded-2xl flex flex-col overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-cyan-400/50 via-sky-400/20 to-transparent" />
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-2.5 h-2.5 rounded-full ${
               paused ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
             }`}
           />
-          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-200">
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-100">
             Log Explorer
           </h2>
-          <span className="text-[11px] font-mono text-slate-500">
-            ({filtered.length}/{events.length})
+          <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-mono text-slate-300">
+            {filtered.length}/{events.length}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={filtered.length === 0}
             onClick={handleExportCsv}
             title="Export filtered events as CSV"
-            className="rounded-md border border-slate-700 bg-slate-900/90 px-2 py-1 text-[10px] font-mono text-slate-300 hover:border-cyan-400 hover:text-cyan-200 transition-colors cursor-pointer disabled:opacity-40"
+            className="rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-xs font-mono text-slate-200 hover:border-cyan-400 hover:text-cyan-200 transition-colors cursor-pointer disabled:opacity-40"
           >
             CSV
           </button>
@@ -82,17 +82,17 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
             disabled={filtered.length === 0}
             onClick={handleExportJson}
             title="Export filtered events as JSON"
-            className="rounded-md border border-slate-700 bg-slate-900/90 px-2 py-1 text-[10px] font-mono text-slate-300 hover:border-cyan-400 hover:text-cyan-200 transition-colors cursor-pointer disabled:opacity-40"
+            className="rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1 text-xs font-mono text-slate-200 hover:border-cyan-400 hover:text-cyan-200 transition-colors cursor-pointer disabled:opacity-40"
           >
             JSON
           </button>
           <button
             type="button"
             onClick={onTogglePause}
-            className={`rounded-md border px-2.5 py-1 text-[10px] font-mono font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg border px-3 py-1 text-xs font-mono font-semibold transition-colors cursor-pointer ${
               paused
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-                : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200'
+                : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-cyan-500/40 hover:text-cyan-200'
             }`}
           >
             {paused ? '▶ Resume' : '⏸ Pause'}
@@ -101,20 +101,20 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800/70 bg-[#050b16]/70 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-800/70 bg-[#050b16]/70 px-4 py-2.5">
         <input
           type="search"
           aria-label="Search events by IP, port, or payload"
-          placeholder="Filter IP, port, payload…"
+          placeholder="Search IP, port, status, or payload…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="flex-1 min-w-[140px] rounded-md border border-slate-700/80 bg-[#070d1a] px-2.5 py-1 text-[11px] font-mono text-slate-100 placeholder:text-slate-600"
+          className="flex-1 min-w-[180px] rounded-lg border border-slate-700/80 bg-[#070d1a] px-3 py-1.5 text-xs font-mono text-slate-100 placeholder:text-slate-500"
         />
         <select
           aria-label="Filter events by type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-md border border-slate-700/80 bg-[#070d1a] px-2 py-1 text-[10px] font-mono text-slate-200"
+          className="rounded-lg border border-slate-700/80 bg-[#070d1a] px-2.5 py-1.5 text-xs font-mono text-slate-200"
         >
           <option value="">All types</option>
           <option value="http_request">http_request</option>
@@ -126,7 +126,7 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
           aria-label="Filter events by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-md border border-slate-700/80 bg-[#070d1a] px-2 py-1 text-[10px] font-mono text-slate-200"
+          className="rounded-lg border border-slate-700/80 bg-[#070d1a] px-2.5 py-1.5 text-xs font-mono text-slate-200"
         >
           <option value="">All status</option>
           <option value="success">success</option>
@@ -135,23 +135,24 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
         </select>
       </div>
 
-      <div className="soc-scroll overflow-auto max-h-[340px]">
+      <div className="soc-scroll overflow-auto max-h-[520px]">
         {filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs font-mono text-slate-500">
+          <div className="p-10 text-center text-sm font-mono text-slate-400">
             {events.length === 0
               ? 'No events captured yet. Click Run Demo to stream simulated traffic.'
               : 'No events match your search/filter.'}
           </div>
         ) : (
-          <table className="w-full text-left border-collapse font-mono text-[11px]">
-            <thead className="sticky top-0 bg-[#080d18] text-slate-400 border-b border-slate-800 z-10">
+          <table className="w-full text-left border-collapse font-mono text-xs">
+            <thead className="sticky top-0 bg-[#080d18] text-slate-300 border-b border-slate-800 z-10">
               <tr>
-                <th className="py-2 px-3 font-medium">Time</th>
-                <th className="py-2 px-2 font-medium">Source IP</th>
-                <th className="py-2 px-2 font-medium">Dest</th>
-                <th className="py-2 px-2 font-medium">Type</th>
-                <th className="py-2 px-2 font-medium text-right">Out</th>
-                <th className="py-2 px-3 font-medium text-right">Status</th>
+                <th className="py-2.5 px-4 font-semibold">Time</th>
+                <th className="py-2.5 px-3 font-semibold">Source IP</th>
+                <th className="py-2.5 px-3 font-semibold">Dest</th>
+                <th className="py-2.5 px-3 font-semibold">Type</th>
+                <th className="py-2.5 px-3 font-semibold">Payload</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Out</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
@@ -169,22 +170,25 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
                     title={ev.payload_snippet ? sanitizePayload(ev.payload_snippet) : undefined}
                     className={`hover:bg-slate-800/40 ${rowTint}`}
                   >
-                    <td className="py-1.5 px-3 text-slate-400 whitespace-nowrap">
+                    <td className="py-2 px-4 text-slate-400 whitespace-nowrap">
                       {formatTime(ev.timestamp)}
                     </td>
-                    <td className="py-1.5 px-2 text-cyan-200 whitespace-nowrap">
+                    <td className="py-2 px-3 text-cyan-200 whitespace-nowrap">
                       {ev.src_ip}
                     </td>
-                    <td className="py-1.5 px-2 text-slate-300 whitespace-nowrap">
+                    <td className="py-2 px-3 text-slate-200 whitespace-nowrap">
                       {ev.dst_ip}:{ev.dst_port}
                     </td>
-                    <td className="py-1.5 px-2 text-slate-300 whitespace-nowrap">
+                    <td className="py-2 px-3 text-slate-300 whitespace-nowrap">
                       {ev.event_type}
                     </td>
-                    <td className="py-1.5 px-2 text-right text-slate-400 whitespace-nowrap">
+                    <td className="py-2 px-3 text-slate-400 max-w-[220px] truncate">
+                      {ev.payload_snippet ? sanitizePayload(ev.payload_snippet, 56) : '—'}
+                    </td>
+                    <td className="py-2 px-3 text-right text-slate-300 whitespace-nowrap">
                       {formatBytes(ev.bytes_out)}
                     </td>
-                    <td className={`py-1.5 px-3 text-right uppercase whitespace-nowrap ${statusClass}`}>
+                    <td className={`py-2 px-4 text-right uppercase whitespace-nowrap ${statusClass}`}>
                       <span className="inline-flex items-center justify-end gap-1.5">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${

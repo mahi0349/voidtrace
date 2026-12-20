@@ -86,18 +86,18 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
   });
 
   return (
-    <section aria-label="Live attack topology map" className="soc-panel rounded-2xl p-4 overflow-hidden">
+    <section aria-label="Live attack topology map" className="soc-panel rounded-2xl p-5 overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-red-500/50 via-cyan-400/45 to-emerald-400/35" />
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-200">
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-100">
             Live Attack Topology
           </h2>
-          <p className="text-[10px] font-mono text-slate-500">
-            Active external / alerted sources → protected internal assets
+          <p className="text-xs font-mono text-slate-400 mt-0.5">
+            Active external &amp; alerted sources → protected internal assets
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400">
+        <div className="flex items-center gap-4 text-xs font-mono text-slate-300">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-0.5 bg-red-400 inline-block" /> High/Critical
           </span>
@@ -111,7 +111,7 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
       </div>
 
       <div className="relative rounded-xl border border-slate-800/80 bg-[#040914]/90 overflow-hidden">
-        <svg viewBox="0 0 740 300" className="w-full h-[210px] sm:h-[235px]" role="img" aria-label="Network attack topology graph">
+        <svg viewBox="0 0 740 300" className="w-full h-[270px] sm:h-[310px]" role="img" aria-label="Network attack topology graph">
           <defs>
             <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="rgba(34,211,238,0.18)" />

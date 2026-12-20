@@ -12,7 +12,6 @@ import logging
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 from sklearn.ensemble import IsolationForest

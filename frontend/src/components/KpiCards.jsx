@@ -12,25 +12,25 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`soc-panel soc-panel-hover rounded-2xl px-4 py-4 flex flex-col justify-between overflow-hidden ${borderClass}`}
+      className={`soc-panel soc-panel-hover rounded-2xl px-5 py-4.5 flex flex-col justify-between overflow-hidden ${borderClass}`}
     >
       {/* Top machined accent hairline */}
       <div className={`absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r ${stripeClass}`} />
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-300">
           {label}
         </span>
-        <span className="w-7 h-7 rounded-lg border border-slate-700/60 bg-slate-900/70 flex items-center justify-center">
+        <span className="w-8 h-8 rounded-lg border border-slate-700/60 bg-slate-900/70 flex items-center justify-center">
           {icon}
         </span>
       </div>
 
-      <div className={`mt-3 font-mono text-2xl xl:text-[28px] font-bold tracking-tight tabular-nums ${accentClass}`}>
+      <div className={`mt-3 font-mono text-3xl xl:text-[34px] font-bold tracking-tight tabular-nums ${accentClass}`}>
         {value}
       </div>
 
-      <div className="mt-1.5 text-[11px] text-slate-400/80 truncate">{sublabel}</div>
+      <div className="mt-2 text-xs text-slate-400 truncate">{sublabel}</div>
     </div>
   );
 }

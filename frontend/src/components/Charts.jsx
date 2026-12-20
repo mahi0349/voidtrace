@@ -72,19 +72,19 @@ function ChartCard({
   accent = 'from-cyan-400/60 via-sky-400/20 to-transparent',
 }) {
   return (
-    <div className={`soc-panel soc-panel-hover rounded-2xl p-4 flex flex-col overflow-hidden ${className}`}>
+    <div className={`soc-panel soc-panel-hover rounded-2xl p-5 flex flex-col overflow-hidden ${className}`}>
       <div className={`absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r ${accent}`} />
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-200">
+      <div className="flex items-center justify-between gap-2 mb-3.5">
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-100">
           {title}
         </h2>
         {subtitle && (
-          <span className="rounded-md bg-slate-900/80 border border-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400">
+          <span className="rounded-md bg-slate-900/80 border border-slate-800 px-2.5 py-0.5 text-[11px] font-mono text-slate-300">
             {subtitle}
           </span>
         )}
       </div>
-      <div className="relative flex-1 min-h-[180px]">
+      <div className="relative flex-1 min-h-[210px]">
         {empty ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-xs font-mono text-slate-500 border border-dashed border-slate-800/80 rounded-xl bg-slate-950/30">
             <span className="w-2 h-2 rounded-full bg-slate-700 animate-pulse" />

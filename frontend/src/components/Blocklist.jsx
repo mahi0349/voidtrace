@@ -4,28 +4,28 @@ export default function Blocklist({ entries, onUnblock, busyIp = '' }) {
   return (
     <section aria-label="Simulated IP blocklist" className="soc-panel rounded-2xl overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-red-500/50 via-rose-400/20 to-transparent" />
-      <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 px-5 py-4">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
+          <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-100">
             Simulated Blocklist
           </h2>
-          <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+          <p className="text-xs font-mono text-slate-400 mt-0.5">
             Database-only containment — no real firewall rules are modified.
           </p>
         </div>
-        <span className="rounded-full border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-mono text-red-300">
+        <span className="rounded-full border border-red-500/35 bg-red-500/15 px-3 py-1 text-xs font-mono text-red-200">
           {entries.length} blocked
         </span>
       </div>
 
       {entries.length === 0 ? (
-        <div className="p-8 text-center text-xs font-mono text-slate-500">
+        <div className="p-10 text-center text-sm font-mono text-slate-400">
           No IPs are currently blocked. Open an alert and click <span className="text-red-300">Block IP (simulated)</span> to contain an attacker.
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse font-mono text-xs">
-            <thead className="bg-[#080d18] text-slate-400 border-b border-slate-800">
+          <table className="w-full text-left border-collapse font-mono text-sm">
+            <thead className="bg-[#080d18] text-slate-300 text-xs border-b border-slate-800">
               <tr>
                 <th className="py-2.5 px-4 font-medium">Blocked IP</th>
                 <th className="py-2.5 px-3 font-medium">Reason</th>

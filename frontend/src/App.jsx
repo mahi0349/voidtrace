@@ -37,7 +37,79 @@ import ToastNotifications, { playAlertChime } from './components/ToastNotificati
 const MAX_FEED_EVENTS = 100;
 const BATCH_FLUSH_MS = 250;
 
+const PAGES = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    subtitle: 'Executive KPIs, live throughput, risk trends & attack simulation controls',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'alerts',
+    label: 'Alerts & Triage',
+    subtitle: 'Prioritized threat detections, risk breakdowns, AI explanations & response',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'telemetry',
+    label: 'Telemetry & Topology',
+    subtitle: 'Live attack graph, searchable network log explorer & CSV/JSON export',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'incidents',
+    label: 'Incidents',
+    subtitle: 'Multi-stage kill-chain timelines grouped by source IP & MITRE tactics',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'containment',
+    label: 'Containment & Audit',
+    subtitle: 'Simulated IP blocklist enforcement and immutable response audit trail',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 4v5c0 4.5-3 8.5-7 9-4-.5-7-4.5-7-9V7l7-4z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'settings',
+    label: 'Settings & Allowlist',
+    subtitle: 'Hot-reloadable detection rule thresholds and trusted IP allowlist',
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    ),
+  },
+];
+
+const VALID_PAGE_IDS = new Set(PAGES.map((p) => p.id));
+
+function readPageFromHash() {
+  const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  return VALID_PAGE_IDS.has(raw) ? raw : 'overview';
+}
+
 export default function App() {
+  const [activePage, setActivePage] = useState(() => readPageFromHash());
   const [health, setHealth] = useState(null);
   const [simStatus, setSimStatus] = useState({ running: false, events_generated: 0 });
   const [stats, setStats] = useState(null);
@@ -47,13 +119,6 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [autoBlockCritical, setAutoBlockCritical] = useState(false);
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'incidents' | 'audit' | 'settings'
-  const [toasts, setToasts] = useState([]);
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const soundEnabledRef = useRef(soundEnabled);
-  useEffect(() => {
-    soundEnabledRef.current = soundEnabled;
-  }, [soundEnabled]);
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [newAlertIds, setNewAlertIds] = useState(() => new Set());
   const [feedPaused, setFeedPaused] = useState(false);
@@ -64,16 +129,38 @@ export default function App() {
   const [actionMessage, setActionMessage] = useState('');
   const [unblockBusyIp, setUnblockBusyIp] = useState('');
   const [clock, setClock] = useState(() => new Date());
+  const [toasts, setToasts] = useState([]);
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
-  // Refs for batched WebSocket updates so high-intensity bursts stay silky smooth.
   const eventQueueRef = useRef([]);
   const alertQueueRef = useRef([]);
   const pendingStatsRef = useRef(null);
   const pausedRef = useRef(feedPaused);
+  const soundEnabledRef = useRef(soundEnabled);
 
   useEffect(() => {
     pausedRef.current = feedPaused;
   }, [feedPaused]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  // Sync page navigation with browser hash (#/overview, #/alerts, etc.)
+  const navigateTo = useCallback((pageId) => {
+    const target = VALID_PAGE_IDS.has(pageId) ? pageId : 'overview';
+    setActivePage(target);
+    const desiredHash = `#/${target}`;
+    if (window.location.hash !== desiredHash) {
+      window.location.hash = desiredHash;
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setActivePage(readPageFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Live clock
   useEffect(() => {
@@ -81,7 +168,6 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
-  // Load initial snapshot from backend REST API
   const refreshAll = useCallback(async () => {
     try {
       const [h, s, st, evs, alts, bl, aud, ab, inc] = await Promise.all([
@@ -113,7 +199,7 @@ export default function App() {
     }
   }, []);
 
-  const refreshAuditAndBlocklist = useCallback(async () => {
+  const refreshSecondary = useCallback(async () => {
     try {
       const [bl, aud, inc] = await Promise.all([getBlocklist(), getAuditLog(200), getIncidents()]);
       setBlocklist(bl || []);
@@ -141,20 +227,22 @@ export default function App() {
     }
   }, [loading, health]);
 
-  // Poll health, sim status, blocklist & audit lightly so auto-block changes appear live
+  // Light polling for health, sim status, blocklist, audit, incidents
   useEffect(() => {
     const timer = setInterval(async () => {
       try {
-        const [h, s, bl, aud] = await Promise.all([
+        const [h, s, bl, aud, inc] = await Promise.all([
           getHealth(),
           getSimulationStatus(),
           getBlocklist(),
           getAuditLog(200),
+          getIncidents(),
         ]);
         setHealth(h);
         setSimStatus(s);
         setBlocklist(bl || []);
         setAuditLogs(aud || []);
+        setIncidents(inc || []);
       } catch {
         setHealth(null);
       }
@@ -162,7 +250,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Queue incoming WS messages (no direct setState per frame!)
   const handleWsMessage = useCallback((msg) => {
     if (!msg || !msg.type) return;
     if (msg.type === 'event' && msg.data) {
@@ -221,7 +308,6 @@ export default function App() {
             });
           }, 1300);
 
-          // Slide-in toast notifications for newly arrived high/critical alerts
           const important = batch.filter(
             (a) =>
               arrivedIds.includes(a.id) &&
@@ -287,7 +373,7 @@ export default function App() {
     try {
       const res = await setAutoBlockSetting(nextVal);
       setAutoBlockCritical(Boolean(res?.enabled));
-      await refreshAuditAndBlocklist();
+      await refreshSecondary();
     } catch (err) {
       setSimError(err instanceof Error ? err.message : 'Failed to update auto-block setting');
     } finally {
@@ -306,6 +392,7 @@ export default function App() {
       setSelectedAlert(null);
       setActionMessage('');
       setNewAlertIds(new Set());
+      setToasts([]);
       await refreshAll();
     } catch (err) {
       setSimError(err instanceof Error ? err.message : 'Failed to reset demo');
@@ -331,16 +418,18 @@ export default function App() {
     try {
       const res = await blockAlert(alertId);
       setActionMessage(res.note || 'Source IP added to simulated blocklist.');
-      const [alts, bl, st, aud] = await Promise.all([
+      const [alts, bl, st, aud, inc] = await Promise.all([
         getAlerts({ limit: 150 }),
         getBlocklist(),
         getStats(),
         getAuditLog(200),
+        getIncidents(),
       ]);
       setAlerts(alts);
       setBlocklist(bl);
       setStats(st);
       setAuditLogs(aud);
+      setIncidents(inc);
       const updated = alts.find((a) => a.id === alertId);
       if (updated) setSelectedAlert(updated);
       else setSelectedAlert((cur) => (cur ? { ...cur, status: 'blocked' } : cur));
@@ -357,14 +446,16 @@ export default function App() {
     try {
       const res = await resolveAlert(alertId);
       setActionMessage(res.note || 'Alert marked resolved.');
-      const [alts, st, aud] = await Promise.all([
+      const [alts, st, aud, inc] = await Promise.all([
         getAlerts({ limit: 150 }),
         getStats(),
         getAuditLog(200),
+        getIncidents(),
       ]);
       setAlerts(alts);
       setStats(st);
       setAuditLogs(aud);
+      setIncidents(inc);
       const updated = alts.find((a) => a.id === alertId);
       if (updated) setSelectedAlert(updated);
       else setSelectedAlert((cur) => (cur ? { ...cur, status: 'resolved' } : cur));
@@ -381,14 +472,16 @@ export default function App() {
     try {
       const res = await markInvestigating(alertId);
       setActionMessage(res.note || 'Alert moved to investigating.');
-      const [alts, st, aud] = await Promise.all([
+      const [alts, st, aud, inc] = await Promise.all([
         getAlerts({ limit: 150 }),
         getStats(),
         getAuditLog(200),
+        getIncidents(),
       ]);
       setAlerts(alts);
       setStats(st);
       setAuditLogs(aud);
+      setIncidents(inc);
       const updated = alts.find((a) => a.id === alertId);
       if (updated) setSelectedAlert(updated);
       else setSelectedAlert((cur) => (cur ? { ...cur, status: 'investigating' } : cur));
@@ -405,14 +498,16 @@ export default function App() {
     try {
       const res = await markFalsePositive(alertId);
       setActionMessage(res.note || 'Alert marked as false positive.');
-      const [alts, st, aud] = await Promise.all([
+      const [alts, st, aud, inc] = await Promise.all([
         getAlerts({ limit: 150 }),
         getStats(),
         getAuditLog(200),
+        getIncidents(),
       ]);
       setAlerts(alts);
       setStats(st);
       setAuditLogs(aud);
+      setIncidents(inc);
       const updated = alts.find((a) => a.id === alertId);
       if (updated) setSelectedAlert(updated);
       else setSelectedAlert((cur) => (cur ? { ...cur, status: 'resolved' } : cur));
@@ -427,11 +522,7 @@ export default function App() {
     setUnblockBusyIp(ip);
     try {
       await unblockIp(ip);
-      const [bl, st, aud] = await Promise.all([
-        getBlocklist(),
-        getStats(),
-        getAuditLog(200),
-      ]);
+      const [bl, st, aud] = await Promise.all([getBlocklist(), getStats(), getAuditLog(200)]);
       setBlocklist(bl);
       setStats(st);
       setAuditLogs(aud);
@@ -444,15 +535,25 @@ export default function App() {
 
   const backendOk = health?.status === 'ok';
   const wsConnected = wsStatus === 'open';
+  const openAlertCount = alerts.filter((a) => a.status === 'open' || a.status === 'investigating').length;
+  const pageMeta = PAGES.find((p) => p.id === activePage) || PAGES[0];
+
+  const navBadge = (id) => {
+    if (id === 'alerts') return openAlertCount > 0 ? openAlertCount : alerts.length;
+    if (id === 'telemetry') return events.length;
+    if (id === 'incidents') return incidents.length;
+    if (id === 'containment') return blocklist.length;
+    return null;
+  };
 
   return (
     <div className="min-h-screen flex flex-col text-slate-100">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#040812]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#040812]/90 backdrop-blur-xl">
         <div className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/35 to-transparent" />
-        <div className="mx-auto max-w-[1600px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="mx-auto max-w-[1680px] px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           {/* Logo & Tagline */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/25 via-sky-500/20 to-indigo-600/25 border border-cyan-400/45 flex items-center justify-center cyan-glow">
               <svg className="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 2l8 4v6c0 5.2-3.4 9.5-8 10-4.6-.5-8-4.8-8-10V6l8-4z" />
@@ -461,29 +562,29 @@ export default function App() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">
+                <h1 className="text-xl font-extrabold tracking-tight text-white">
                   Void<span className="bg-gradient-to-r from-cyan-300 to-sky-400 bg-clip-text text-transparent">Trace</span>
                 </h1>
-                <span className="hidden sm:inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-cyan-300">
+                <span className="hidden sm:inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
                   SOC Console
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-tight">
+              <p className="text-xs text-slate-400 leading-tight">
                 Intelligent Network Intrusion Detection &amp; Threat Analysis
               </p>
             </div>
           </div>
 
-          {/* System Status Strip + Live Clock */}
+          {/* Status Strip + Quick Controls + Sound + Clock */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2.5 rounded-full border border-slate-700/70 bg-[#080f1d]/90 px-3.5 py-1.5 text-[11px] font-mono shadow-inner">
+            <div className="flex items-center gap-2.5 rounded-full border border-slate-700/70 bg-[#080f1d]/90 px-3.5 py-1.5 text-xs font-mono">
               <span className="flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${backendOk ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-red-400'}`} />
                 <span className={backendOk ? 'text-emerald-300' : 'text-red-300'}>
                   {backendOk ? 'API OK' : 'API Offline'}
                 </span>
               </span>
-              <span className="h-3 w-[1px] bg-slate-700/80" />
+              <span className="h-3.5 w-[1px] bg-slate-700/80" />
               <span className="flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
@@ -491,10 +592,10 @@ export default function App() {
                   }`}
                 />
                 <span className={simStatus?.running ? 'text-cyan-300' : 'text-slate-400'}>
-                  {simStatus?.running ? 'Sim Live' : 'Sim Idle'}
+                  {simStatus?.running ? `Sim: ${simStatus.scenario}` : 'Sim Idle'}
                 </span>
               </span>
-              <span className="h-3 w-[1px] bg-slate-700/80" />
+              <span className="h-3.5 w-[1px] bg-slate-700/80" />
               <span className="flex items-center gap-1.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
@@ -511,165 +612,217 @@ export default function App() {
               </span>
             </div>
 
+            {simStatus?.running ? (
+              <button
+                type="button"
+                disabled={simBusy}
+                onClick={handleStopSim}
+                className="rounded-xl border border-red-500/50 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/25 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                ■ Stop Sim
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={simBusy}
+                onClick={() => handleStartSim('mixed', 4)}
+                className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 cyan-glow hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
+              >
+                ▶ Run Demo
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
               title={soundEnabled ? 'Mute alert chime' : 'Enable subtle sound alert on high/critical detections'}
               aria-pressed={soundEnabled}
-              className={`rounded-xl border px-2.5 py-1.5 font-mono text-[11px] transition-colors cursor-pointer ${
+              className={`rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer ${
                 soundEnabled
                   ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
                   : 'border-slate-700/60 bg-[#080f1d]/90 text-slate-400 hover:text-slate-200'
               }`}
             >
-              {soundEnabled ? '🔔' : '🔕'}
+              {soundEnabled ? '🔔 On' : '🔕 Mute'}
             </button>
 
-            <div className="rounded-xl border border-slate-700/60 bg-[#080f1d]/90 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 tabular-nums">
+            <div className="rounded-xl border border-slate-700/60 bg-[#080f1d]/90 px-3.5 py-1.5 font-mono text-xs font-medium text-cyan-200 tabular-nums">
               {clock.toLocaleTimeString([], { hour12: false })}
             </div>
           </div>
         </div>
+
+        {/* Mobile / Tablet horizontal page navigation */}
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden flex items-center gap-1.5 overflow-x-auto soc-scroll px-4 pb-2.5"
+        >
+          {PAGES.map((p) => {
+            const active = activePage === p.id;
+            const badge = navBadge(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => navigateTo(p.id)}
+                className={`shrink-0 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/45'
+                    : 'text-slate-400 hover:text-slate-200 border border-slate-800/80 bg-slate-900/50'
+                }`}
+              >
+                {p.icon}
+                <span>{p.label}</span>
+                {badge !== null && (
+                  <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1600px] px-4 py-4 space-y-4 flex-1">
-        <SimulatorPanel
-          simStatus={simStatus}
-          onStart={handleStartSim}
-          onStop={handleStopSim}
-          onReset={handleResetDemo}
-          busy={simBusy}
-          error={simError}
-          autoBlockCritical={autoBlockCritical}
-          onToggleAutoBlock={handleToggleAutoBlock}
-        />
-
-        {/* Workspace Tabs */}
-        <div
-          role="tablist"
-          aria-label="Dashboard views"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-800/90 bg-[#060c18]/90 p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'dashboard'}
-            onClick={() => setActiveTab('dashboard')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            SOC Overview
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'incidents'}
-            onClick={() => {
-              setActiveTab('incidents');
-              refreshAuditAndBlocklist();
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-              activeTab === 'incidents'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            Incidents
-            <span className="rounded-full bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
-              {incidents.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'audit'}
-            onClick={() => {
-              setActiveTab('audit');
-              refreshAuditAndBlocklist();
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-              activeTab === 'audit'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            Audit Log
-            <span className="rounded-full bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
-              {auditLogs.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'settings'}
-            onClick={() => setActiveTab('settings')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'settings'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            Settings &amp; Allowlist
-          </button>
-        </div>
-
-        {activeTab === 'dashboard' ? (
-          <>
-            <KpiCards stats={stats} alerts={alerts} loading={loading} />
-
-            <Charts stats={stats} />
-
-            <AttackTopology events={events} alerts={alerts} />
-
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
-              <div className="xl:col-span-7">
-                <AlertsTable
-                  alerts={alerts}
-                  newAlertIds={newAlertIds}
-                  selectedAlertId={selectedAlert?.id}
-                  onSelectAlert={handleSelectAlert}
-                />
-              </div>
-              <div className="xl:col-span-5">
-                <EventFeed
-                  events={events}
-                  paused={feedPaused}
-                  onTogglePause={() => setFeedPaused((p) => !p)}
-                />
-              </div>
+      {/* Main Workspace: Desktop Sidebar + Dedicated Page Viewport */}
+      <div className="mx-auto w-full max-w-[1680px] px-4 lg:px-6 py-5 flex gap-6 flex-1">
+        {/* Left Navigation Rail (Desktop) */}
+        <aside aria-label="SOC navigation" className="hidden lg:flex flex-col w-60 shrink-0 gap-2">
+          <div className="soc-panel rounded-2xl p-2.5 space-y-1 sticky top-24">
+            <div className="px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-slate-500">
+              Navigation
             </div>
+            {PAGES.map((p) => {
+              const active = activePage === p.id;
+              const badge = navBadge(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => navigateTo(p.id)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all cursor-pointer text-left ${
+                    active
+                      ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/10 text-cyan-200 border border-cyan-400/40 shadow-[0_0_14px_rgba(34,211,238,0.14)]'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40 border border-transparent'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className={active ? 'text-cyan-300' : 'text-slate-500'}>{p.icon}</span>
+                    <span className="truncate">{p.label}</span>
+                  </span>
+                  {badge !== null && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
+                        p.id === 'alerts' && openAlertCount > 0
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                          : 'bg-slate-800/90 text-slate-300'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
 
-            <Blocklist
-              entries={blocklist}
-              onUnblock={handleUnblockIp}
-              busyIp={unblockBusyIp}
+        {/* Active Page Content */}
+        <main key={activePage} className="animate-page-in flex-1 min-w-0 space-y-5">
+          {/* Page Header */}
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800/70 pb-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-white">{pageMeta.label}</h2>
+              <p className="text-sm text-slate-400 mt-0.5">{pageMeta.subtitle}</p>
+            </div>
+            {activePage === 'overview' && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('alerts')}
+                  className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
+                >
+                  View Alerts ({alerts.length}) →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('telemetry')}
+                  className="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
+                >
+                  Live Topology &amp; Logs →
+                </button>
+              </div>
+            )}
+          </div>
+
+          {activePage === 'overview' && (
+            <div className="space-y-5">
+              <SimulatorPanel
+                simStatus={simStatus}
+                onStart={handleStartSim}
+                onStop={handleStopSim}
+                onReset={handleResetDemo}
+                busy={simBusy}
+                error={simError}
+                autoBlockCritical={autoBlockCritical}
+                onToggleAutoBlock={handleToggleAutoBlock}
+              />
+              <KpiCards stats={stats} alerts={alerts} loading={loading} />
+              <Charts stats={stats} />
+            </div>
+          )}
+
+          {activePage === 'alerts' && (
+            <AlertsTable
+              alerts={alerts}
+              newAlertIds={newAlertIds}
+              selectedAlertId={selectedAlert?.id}
+              onSelectAlert={handleSelectAlert}
             />
-          </>
-        ) : activeTab === 'incidents' ? (
-          <IncidentsPanel
-            incidents={incidents}
-            onSelectAlert={handleSelectAlert}
-            onRefresh={refreshAuditAndBlocklist}
-          />
-        ) : activeTab === 'audit' ? (
-          <AuditLog entries={auditLogs} onRefresh={refreshAuditAndBlocklist} />
-        ) : (
-          <SettingsPanel onChanged={refreshAuditAndBlocklist} />
-        )}
-      </main>
+          )}
+
+          {activePage === 'telemetry' && (
+            <div className="space-y-5">
+              <AttackTopology events={events} alerts={alerts} />
+              <EventFeed
+                events={events}
+                paused={feedPaused}
+                onTogglePause={() => setFeedPaused((p) => !p)}
+              />
+            </div>
+          )}
+
+          {activePage === 'incidents' && (
+            <IncidentsPanel
+              incidents={incidents}
+              onSelectAlert={handleSelectAlert}
+              onRefresh={refreshSecondary}
+            />
+          )}
+
+          {activePage === 'containment' && (
+            <div className="space-y-5">
+              <Blocklist
+                entries={blocklist}
+                onUnblock={handleUnblockIp}
+                busyIp={unblockBusyIp}
+              />
+              <AuditLog entries={auditLogs} onRefresh={refreshSecondary} />
+            </div>
+          )}
+
+          {activePage === 'settings' && <SettingsPanel onChanged={refreshSecondary} />}
+        </main>
+      </div>
 
       {/* Footer safety badge */}
-      <footer className="border-t border-slate-800/80 bg-[#060b16]/90 px-4 py-3 mt-4">
-        <div className="mx-auto max-w-[1600px] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-emerald-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+      <footer className="border-t border-slate-800/80 bg-[#040812]/90 px-5 py-3.5 mt-4">
+        <div className="mx-auto max-w-[1680px] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1 text-emerald-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
             Simulation mode - no real network traffic is monitored or attacked.
           </span>
-          <span className="text-slate-500">
+          <span className="text-slate-400">
             VoidTrace SOC Console · Synthetic telemetry only · Safe by design
           </span>
         </div>
@@ -691,7 +844,10 @@ export default function App() {
 
       <ToastNotifications
         toasts={toasts}
-        onInspect={handleSelectAlert}
+        onInspect={(toastAlert) => {
+          navigateTo('alerts');
+          handleSelectAlert(toastAlert);
+        }}
         onDismiss={(tid) => setToasts((prev) => prev.filter((t) => t.toastId !== tid))}
       />
     </div>
