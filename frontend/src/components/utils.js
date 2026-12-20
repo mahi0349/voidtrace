@@ -39,6 +39,7 @@ export const SEVERITY_STYLES = {
 
 export const STATUS_BADGES = {
   open: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+  investigating: 'bg-violet-500/15 text-violet-300 border-violet-500/40',
   blocked: 'bg-red-500/15 text-red-300 border-red-500/35',
   resolved: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
 };
@@ -55,6 +56,8 @@ export const ATTACK_LABELS = {
   dos_flood: 'DoS Flood',
   data_exfil: 'Data Exfiltration',
   web_attack: 'Web Attack',
+  dns_tunneling: 'DNS Tunneling',
+  c2_beaconing: 'C2 Beaconing',
   anomaly: 'ML Anomaly',
 };
 
@@ -100,7 +103,7 @@ export function sanitizePayload(value, maxLen = 140) {
 }
 
 export function deriveThreatLevel(alerts) {
-  const open = (alerts || []).filter((a) => a.status === 'open');
+  const open = (alerts || []).filter((a) => a.status === 'open' || a.status === 'investigating');
   if (open.length === 0) {
     return { key: 'low', label: 'GUARDED', score: 0, detail: 'No open alerts' };
   }

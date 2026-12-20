@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 
 from app.db import (
+    add_alert_note,
     add_to_blocklist,
     get_alert_by_id,
+    get_alert_notes,
     get_alerts,
     get_audit_logs,
     get_events_by_ids,
@@ -15,8 +17,9 @@ from app.db import (
 )
 from app.detection import record_false_positive
 from app.explain import get_enhanced_explanation
-from app.models import Alert, AlertStatus, Event, Severity
-from app.security import control_rate_limiter
+from app.models import Alert, AlertNote, AlertNoteCreateRequest, AlertStatus, Event, Severity
+from app.security import control_rate_limiter, sanitize_snippet
+from app.threat_intel import enrich_ip
 
 router = APIRouter(prefix="/api", tags=["alerts"])
 
@@ -72,6 +75,8 @@ def export_alert_report(
         )
 
     evidence = get_events_by_ids(alert.evidence_event_ids)
+    notes = get_alert_notes(alert.id)
+    intel = enrich_ip(alert.src_ip)
     related_audit = [
         row for row in get_audit_logs(limit=200) if row.alert_id == alert.id
     ]
@@ -79,6 +84,8 @@ def export_alert_report(
     if format == "json":
         return {
             "alert": alert.model_dump(),
+            "threat_intel": intel,
+            "notes": notes,
             "evidence_events": [e.model_dump() for e in evidence],
             "audit_history": [r.model_dump() for r in related_audit],
         }
@@ -89,7 +96,7 @@ def export_alert_report(
         f"- **Attack Type:** `{alert.attack_type}`",
         f"- **Severity:** `{alert.severity.upper()}` (**{alert.risk_score}/100**)",
         f"- **Status:** `{alert.status}`",
-        f"- **Source IP:** `{alert.src_ip}`",
+        f"- **Source IP:** `{alert.src_ip}` ({intel['badge']} · {intel['asn']} · {intel['country']})",
         f"- **Detected At:** `{alert.created_at}`",
         f"- **MITRE ATT&CK:** `{alert.mitre.technique_id}` — {alert.mitre.technique_name} (*{alert.mitre.tactic}*)",
         "",
@@ -119,6 +126,13 @@ def export_alert_report(
             )
     else:
         lines.append("_No evidence rows found in local retention window._")
+
+    lines.extend(["", f"## Analyst Investigation Notes ({len(notes)})"])
+    if notes:
+        for n in notes:
+            lines.append(f"- `{n['created_at']}` **{n['author']}**: {n['content']}")
+    else:
+        lines.append("_No analyst notes recorded yet._")
 
     lines.extend(["", f"## Audit History ({len(related_audit)})"])
     if related_audit:
@@ -219,3 +233,68 @@ def mark_false_positive(alert_id: str) -> dict:
         "false_positive": True,
         "note": f"Alert {alert.id} marked as false positive and logged.",
     }
+
+
+@router.post("/alerts/{alert_id}/investigate", dependencies=[Depends(control_rate_limiter.check)])
+def mark_investigating(alert_id: str) -> dict:
+    """Transition an alert into 'investigating' status and record an audit entry."""
+    alert = get_alert_by_id(alert_id)
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+
+    updated = update_alert_status(alert.id, "investigating")
+    insert_audit_log(
+        actor="analyst",
+        action="investigate_alert",
+        target=alert.src_ip,
+        alert_id=alert.id,
+        details=f"Alert {alert.id} ({alert.attack_type}) moved to investigating state.",
+    )
+    return {
+        "alert_id": alert.id,
+        "status": updated.status if updated else "investigating",
+        "note": f"Alert {alert.id} is now under investigation.",
+    }
+
+
+@router.get("/alerts/{alert_id}/notes", response_model=list[AlertNote])
+def list_alert_notes(alert_id: str) -> list[AlertNote]:
+    """Return timestamped analyst investigation notes for an alert."""
+    if get_alert_by_id(alert_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+    return [AlertNote(**n) for n in get_alert_notes(alert_id)]
+
+
+@router.post(
+    "/alerts/{alert_id}/notes",
+    response_model=AlertNote,
+    dependencies=[Depends(control_rate_limiter.check)],
+)
+def create_alert_note(alert_id: str, payload: AlertNoteCreateRequest) -> AlertNote:
+    """Attach a timestamped analyst investigation note to an alert."""
+    alert = get_alert_by_id(alert_id)
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert '{alert_id}' not found.",
+        )
+    safe_author = sanitize_snippet(payload.author, max_len=60) or "analyst"
+    safe_content = sanitize_snippet(payload.content, max_len=1000)
+    if not safe_content:
+        raise HTTPException(status_code=400, detail="Note content cannot be empty.")
+
+    note = add_alert_note(alert.id, safe_author, safe_content)
+    insert_audit_log(
+        actor=safe_author,
+        action="add_note",
+        target=alert.src_ip,
+        alert_id=alert.id,
+        details=f"Added investigation note on {alert.id}: {safe_content[:80]}",
+    )
+    return AlertNote(**note)

@@ -12,6 +12,7 @@ import {
   getSimulationStatus,
   getStats,
   markFalsePositive,
+  markInvestigating,
   resetDemo,
   resolveAlert,
   setAutoBlockSetting,
@@ -29,6 +30,9 @@ import AlertDrawer from './components/AlertDrawer.jsx';
 import Blocklist from './components/Blocklist.jsx';
 import AuditLog from './components/AuditLog.jsx';
 import IncidentsPanel from './components/IncidentsPanel.jsx';
+import SettingsPanel from './components/SettingsPanel.jsx';
+import AttackTopology from './components/AttackTopology.jsx';
+import ToastNotifications, { playAlertChime } from './components/ToastNotifications.jsx';
 
 const MAX_FEED_EVENTS = 100;
 const BATCH_FLUSH_MS = 250;
@@ -43,7 +47,13 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [autoBlockCritical, setAutoBlockCritical] = useState(false);
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'incidents' | 'audit'
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'incidents' | 'audit' | 'settings'
+  const [toasts, setToasts] = useState([]);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
   const [selectedAlert, setSelectedAlert] = useState(null);
   const [newAlertIds, setNewAlertIds] = useState(() => new Set());
   const [feedPaused, setFeedPaused] = useState(false);
@@ -210,6 +220,28 @@ export default function App() {
               return next;
             });
           }, 1300);
+
+          // Slide-in toast notifications for newly arrived high/critical alerts
+          const important = batch.filter(
+            (a) =>
+              arrivedIds.includes(a.id) &&
+              (a.severity === 'high' || a.severity === 'critical'),
+          );
+          if (important.length > 0) {
+            if (soundEnabledRef.current) {
+              const hasCrit = important.some((a) => a.severity === 'critical');
+              playAlertChime(hasCrit ? 'critical' : 'high');
+            }
+            const added = important.map((a) => ({
+              ...a,
+              toastId: `${a.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            }));
+            setToasts((prev) => [...added, ...prev].slice(0, 3));
+            setTimeout(() => {
+              const removeIds = new Set(added.map((t) => t.toastId));
+              setToasts((prev) => prev.filter((t) => !removeIds.has(t.toastId)));
+            }, 6500);
+          }
         }
       }
 
@@ -343,6 +375,30 @@ export default function App() {
     }
   };
 
+  const handleInvestigate = async (alertId) => {
+    setActionBusy(true);
+    setActionMessage('');
+    try {
+      const res = await markInvestigating(alertId);
+      setActionMessage(res.note || 'Alert moved to investigating.');
+      const [alts, st, aud] = await Promise.all([
+        getAlerts({ limit: 150 }),
+        getStats(),
+        getAuditLog(200),
+      ]);
+      setAlerts(alts);
+      setStats(st);
+      setAuditLogs(aud);
+      const updated = alts.find((a) => a.id === alertId);
+      if (updated) setSelectedAlert(updated);
+      else setSelectedAlert((cur) => (cur ? { ...cur, status: 'investigating' } : cur));
+    } catch (err) {
+      setActionMessage(`Update failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleFalsePositive = async (alertId) => {
     setActionBusy(true);
     setActionMessage('');
@@ -455,6 +511,20 @@ export default function App() {
               </span>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((s) => !s)}
+              title={soundEnabled ? 'Mute alert chime' : 'Enable subtle sound alert on high/critical detections'}
+              aria-pressed={soundEnabled}
+              className={`rounded-xl border px-2.5 py-1.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
+                  : 'border-slate-700/60 bg-[#080f1d]/90 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {soundEnabled ? '🔔' : '🔕'}
+            </button>
+
             <div className="rounded-xl border border-slate-700/60 bg-[#080f1d]/90 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 tabular-nums">
               {clock.toLocaleTimeString([], { hour12: false })}
             </div>
@@ -532,6 +602,19 @@ export default function App() {
               {auditLogs.length}
             </span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'settings'}
+            onClick={() => setActiveTab('settings')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-gradient-to-r from-cyan-500/20 to-sky-500/15 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.16)]'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Settings &amp; Allowlist
+          </button>
         </div>
 
         {activeTab === 'dashboard' ? (
@@ -540,7 +623,9 @@ export default function App() {
 
             <Charts stats={stats} />
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+            <AttackTopology events={events} alerts={alerts} />
+
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
               <div className="xl:col-span-7">
                 <AlertsTable
                   alerts={alerts}
@@ -570,8 +655,10 @@ export default function App() {
             onSelectAlert={handleSelectAlert}
             onRefresh={refreshAuditAndBlocklist}
           />
-        ) : (
+        ) : activeTab === 'audit' ? (
           <AuditLog entries={auditLogs} onRefresh={refreshAuditAndBlocklist} />
+        ) : (
+          <SettingsPanel onChanged={refreshAuditAndBlocklist} />
         )}
       </main>
 
@@ -596,9 +683,16 @@ export default function App() {
         }}
         onBlock={handleBlockAlert}
         onResolve={handleResolveAlert}
+        onInvestigate={handleInvestigate}
         onFalsePositive={handleFalsePositive}
         actionBusy={actionBusy}
         actionMessage={actionMessage}
+      />
+
+      <ToastNotifications
+        toasts={toasts}
+        onInspect={handleSelectAlert}
+        onDismiss={(tid) => setToasts((prev) => prev.filter((t) => t.toastId !== tid))}
       />
     </div>
   );

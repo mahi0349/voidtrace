@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 EventType = Literal["connection", "login_attempt", "http_request", "dns_query"]
 EventStatus = Literal["success", "fail", "blocked"]
 Severity = Literal["low", "medium", "high", "critical"]
-AlertStatus = Literal["open", "blocked", "resolved"]
+AlertStatus = Literal["open", "investigating", "blocked", "resolved"]
 Scenario = Literal[
     "normal",
     "brute_force",
@@ -194,3 +194,34 @@ class RuleThresholdsUpdate(BaseModel):
     data_exfil_cumulative_threshold: Optional[int] = Field(default=None, ge=20_000, le=100_000_000)
     dns_min_label_length: Optional[int] = Field(default=None, ge=16, le=120)
     c2_min_connections: Optional[int] = Field(default=None, ge=3, le=50)
+
+
+class AlertNote(BaseModel):
+    """Timestamped analyst investigation note attached to an alert."""
+
+    id: str
+    alert_id: str
+    author: str = "analyst"
+    content: str
+    created_at: str
+
+
+class AlertNoteCreateRequest(BaseModel):
+    """Request payload for POST /api/alerts/{id}/notes."""
+
+    author: str = Field(default="analyst", min_length=1, max_length=60)
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class ThreatIntel(BaseModel):
+    """Offline synthetic threat-intelligence enrichment for an IP address."""
+
+    ip: str
+    is_internal: bool
+    asn: str
+    org: str
+    country: str
+    reputation: str
+    badge: str
+    confidence: int = Field(ge=0, le=100)
+    synthetic: bool = True

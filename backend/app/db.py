@@ -140,6 +140,21 @@ def init_db() -> None:
             """
         )
 
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alert_notes (
+                id TEXT PRIMARY KEY,
+                alert_id TEXT NOT NULL,
+                author TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_alert_notes_alert_id ON alert_notes(alert_id)"
+        )
+
         # Helpful indexes for dashboard queries
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp DESC)"
@@ -444,11 +459,12 @@ def get_audit_logs(limit: int = 200) -> list[AuditLogEntry]:
 
 
 def reset_all_tables() -> None:
-    """Clear events, alerts, blocklist, and audit_log for a fresh demo run."""
+    """Clear events, alerts, blocklist, alert_notes, and audit_log for a fresh demo run."""
     with get_connection() as conn:
         conn.execute("DELETE FROM events")
         conn.execute("DELETE FROM alerts")
         conn.execute("DELETE FROM blocklist")
+        conn.execute("DELETE FROM alert_notes")
         conn.execute("DELETE FROM audit_log")
 
 
@@ -513,13 +529,48 @@ def remove_from_allowlist(ip: str) -> bool:
         return cursor.rowcount > 0
 
 
+def add_alert_note(alert_id: str, author: str, content: str) -> dict:
+    """Insert a timestamped analyst investigation note for an alert."""
+    note = {
+        "id": f"note-{uuid.uuid4().hex[:10]}",
+        "alert_id": alert_id,
+        "author": author,
+        "content": content,
+        "created_at": _utc_now_iso(),
+    }
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO alert_notes (id, alert_id, author, content, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (note["id"], note["alert_id"], note["author"], note["content"], note["created_at"]),
+        )
+    return note
+
+
+def get_alert_notes(alert_id: str) -> list[dict]:
+    """Return all analyst notes for an alert ordered chronologically."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, alert_id, author, content, created_at
+            FROM alert_notes
+            WHERE alert_id = ?
+            ORDER BY created_at ASC
+            """,
+            (alert_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_stats_data() -> StatsResponse:
     """Compute aggregate dashboard metrics from SQLite tables."""
     with get_connection() as conn:
         total_events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         total_alerts = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
         open_alerts = conn.execute(
-            "SELECT COUNT(*) FROM alerts WHERE status = 'open'"
+            "SELECT COUNT(*) FROM alerts WHERE status IN ('open', 'investigating')"
         ).fetchone()[0]
         blocked_ips = conn.execute("SELECT COUNT(*) FROM blocklist").fetchone()[0]
 

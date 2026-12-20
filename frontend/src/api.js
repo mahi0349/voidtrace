@@ -112,6 +112,64 @@ export function markFalsePositive(id) {
   });
 }
 
+/** POST /api/alerts/{id}/investigate */
+export function markInvestigating(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/investigate`, {
+    method: 'POST',
+  });
+}
+
+/** GET /api/alerts/{id}/notes */
+export function getAlertNotes(id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/notes`);
+}
+
+/** POST /api/alerts/{id}/notes */
+export function addAlertNote(id, content, author = 'analyst') {
+  return request(`/api/alerts/${encodeURIComponent(id)}/notes`, {
+    method: 'POST',
+    body: JSON.stringify({ author, content }),
+  });
+}
+
+/** GET /api/intel/{ip} */
+export function getThreatIntel(ip) {
+  return request(`/api/intel/${encodeURIComponent(ip)}`);
+}
+
+/** GET /api/allowlist */
+export function getAllowlist() {
+  return request('/api/allowlist');
+}
+
+/** POST /api/allowlist */
+export function addAllowlistIp(ip, note = 'Trusted internal host') {
+  return request('/api/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ ip, note }),
+  });
+}
+
+/** DELETE /api/allowlist/{ip} */
+export function removeAllowlistIp(ip) {
+  return request(`/api/allowlist/${encodeURIComponent(ip)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** GET /api/settings/rules */
+export function getRuleSettings() {
+  return request('/api/settings/rules');
+}
+
+/** PUT /api/settings/rules */
+export function updateRuleSettings(overrides) {
+  return request('/api/settings/rules', {
+    method: 'PUT',
+    body: JSON.stringify(overrides),
+  });
+}
+
 /** GET /api/blocklist */
 export function getBlocklist() {
   return request('/api/blocklist');

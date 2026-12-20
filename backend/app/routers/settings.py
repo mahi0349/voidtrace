@@ -9,8 +9,9 @@ from app.db import (
     remove_from_allowlist,
 )
 from app.detection import engine
-from app.models import AllowlistAddRequest, AllowlistEntry, RuleThresholdsUpdate
+from app.models import AllowlistAddRequest, AllowlistEntry, RuleThresholdsUpdate, ThreatIntel
 from app.security import control_rate_limiter, sanitize_snippet, validate_ip_address
+from app.threat_intel import enrich_ip
 
 router = APIRouter(prefix="/api", tags=["settings"])
 
@@ -104,3 +105,10 @@ def update_rule_config(payload: RuleThresholdsUpdate) -> dict:
         )
 
     return cfg
+
+
+@router.get("/intel/{ip}", response_model=ThreatIntel)
+def get_threat_intel(ip: str) -> ThreatIntel:
+    """Return offline synthetic threat-intelligence enrichment for an IP."""
+    valid_ip = validate_ip_address(ip)
+    return ThreatIntel(**enrich_ip(valid_ip))

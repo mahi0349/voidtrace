@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { getAlertEvidence, getAlertReportUrl } from '../api.js';
+import {
+  addAlertNote,
+  getAlertEvidence,
+  getAlertNotes,
+  getAlertReportUrl,
+  getThreatIntel,
+} from '../api.js';
 import {
   EVENT_STATUS_STYLES,
   SEVERITY_STYLES,
@@ -147,15 +153,23 @@ export default function AlertDrawer({
   onClose,
   onBlock,
   onResolve,
+  onInvestigate,
   onFalsePositive,
   actionBusy = false,
   actionMessage = '',
 }) {
   const [evidenceRows, setEvidenceRows] = useState([]);
+  const [intel, setIntel] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [noteText, setNoteText] = useState('');
+  const [noteBusy, setNoteBusy] = useState(false);
 
   useEffect(() => {
     if (!alert) {
       setEvidenceRows([]);
+      setIntel(null);
+      setNotes([]);
+      setNoteText('');
       return;
     }
     let active = true;
@@ -166,10 +180,39 @@ export default function AlertDrawer({
       .catch(() => {
         if (active) setEvidenceRows([]);
       });
+    getThreatIntel(alert.src_ip)
+      .then((info) => {
+        if (active) setIntel(info);
+      })
+      .catch(() => {
+        if (active) setIntel(null);
+      });
+    getAlertNotes(alert.id)
+      .then((list) => {
+        if (active) setNotes(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setNotes([]);
+      });
     return () => {
       active = false;
     };
-  }, [alert?.id, alert?.evidence_event_ids?.length]);
+  }, [alert?.id, alert?.evidence_event_ids?.length, alert?.src_ip]);
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    if (!alert || !noteText.trim()) return;
+    setNoteBusy(true);
+    try {
+      const created = await addAlertNote(alert.id, noteText.trim());
+      setNotes((prev) => [...prev, created]);
+      setNoteText('');
+    } catch {
+      // Keep input on failure
+    } finally {
+      setNoteBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!alert) return;
@@ -221,6 +264,32 @@ export default function AlertDrawer({
             <p className="text-xs font-mono text-cyan-300 mt-0.5">
               Source: {alert.src_ip} · {formatTime(alert.created_at)}
             </p>
+            {intel && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-bold uppercase ${
+                    intel.reputation === 'malicious'
+                      ? 'border-red-500/50 bg-red-500/15 text-red-200'
+                      : intel.reputation === 'suspicious'
+                        ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                        : intel.reputation === 'internal'
+                          ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
+                          : 'border-slate-600 bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {intel.badge}
+                </span>
+                <span className="rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 text-slate-300">
+                  {intel.asn}
+                </span>
+                <span className="rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5 text-slate-300">
+                  {intel.country}
+                </span>
+                <span className="text-slate-500 truncate max-w-[180px]" title={intel.org}>
+                  {intel.org}
+                </span>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -358,6 +427,47 @@ export default function AlertDrawer({
             )}
           </div>
 
+          {/* Analyst Investigation Notes */}
+          <div className="rounded-xl border border-slate-800 bg-[#0b1324] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-slate-300">
+                Analyst Investigation Notes
+              </h3>
+              <span className="text-[11px] font-mono text-slate-500">{notes.length} notes</span>
+            </div>
+
+            {notes.length > 0 && (
+              <ul className="space-y-2 max-h-36 overflow-y-auto soc-scroll">
+                {notes.map((n) => (
+                  <li key={n.id} className="rounded-lg border border-slate-800/80 bg-[#060b16] px-3 py-2 text-xs">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                      <span className="text-cyan-300 font-semibold">{n.author}</span>
+                      <span>{formatTime(n.created_at)}</span>
+                    </div>
+                    <p className="mt-1 text-slate-200 leading-relaxed">{n.content}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <form onSubmit={handleAddNote} className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Add triage note (included in exported report)…"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                className="flex-1 rounded-lg border border-slate-700/80 bg-[#060b16] px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600"
+              />
+              <button
+                type="submit"
+                disabled={noteBusy || !noteText.trim()}
+                className="rounded-lg border border-cyan-500/45 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors cursor-pointer disabled:opacity-45"
+              >
+                {noteBusy ? '…' : 'Save'}
+              </button>
+            </form>
+          </div>
+
           {actionMessage && (
             <div className="rounded-lg border border-cyan-500/35 bg-cyan-950/30 px-3 py-2 text-xs font-mono text-cyan-200">
               {actionMessage}
@@ -375,6 +485,16 @@ export default function AlertDrawer({
             ↓ Export Report
           </a>
           <div className="flex flex-wrap items-center gap-2">
+          {onInvestigate && (
+            <button
+              type="button"
+              disabled={actionBusy || alert.status === 'investigating' || alert.status === 'resolved' || alert.status === 'blocked'}
+              onClick={() => onInvestigate(alert.id)}
+              className="rounded-lg border border-violet-500/50 bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/25 transition-colors cursor-pointer disabled:opacity-45"
+            >
+              {alert.status === 'investigating' ? 'Investigating…' : 'Investigate'}
+            </button>
+          )}
           {onFalsePositive && (
             <button
               type="button"

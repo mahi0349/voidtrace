@@ -57,6 +57,7 @@ const AlertsTable = memo(function AlertsTable({
           >
             <option value="">All statuses</option>
             <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
             <option value="blocked">Blocked</option>
             <option value="resolved">Resolved</option>
           </select>
