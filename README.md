@@ -120,6 +120,4 @@ MACRO AVG          5             100.0%   100.0%   100.0%
 5. **Continuous ML Feedback**: Retrain anomaly models on analyst-verified benign windows and track drift.
 
 ## Documentation
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — 3-minute live pitch script
-- [docs/SLIDES_OUTLINE.md](docs/SLIDES_OUTLINE.md) — 8-slide deck mapped to judging criteria
 - [CREDITS.md](CREDITS.md) — Open-source libraries, standards, and AI tools
