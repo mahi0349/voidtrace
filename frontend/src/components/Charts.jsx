@@ -371,7 +371,7 @@ const Charts = memo(function Charts({ stats }) {
         className="lg:col-span-4"
         accent="from-cyan-400/55 via-indigo-400/25 to-transparent"
       >
-        <Bar data={attackData} options={barOptions} />
+        <Bar data={attackData} options={hBarOptions} />
       </ChartCard>
 
       <ChartCard

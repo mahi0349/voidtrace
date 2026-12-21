@@ -154,3 +154,4 @@ const SecurityPostureCard = memo(function SecurityPostureCard({ stats, alerts, o
 });
 
 export default SecurityPostureCard;
+

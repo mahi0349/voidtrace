@@ -77,3 +77,4 @@ def test_storage_scanner_staging_upload_and_quarantine(tmp_path, monkeypatch):
         rem = client.delete(f"/api/scanner/quarantine/{up_data['sha256']}")
         assert rem.status_code == 200
         assert rem.json()["removed"] is True
+

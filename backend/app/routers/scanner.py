@@ -123,3 +123,4 @@ def restore_from_quarantine(sha256: str) -> dict:
             details=f"Restored artifact sha256={clean_hash[:12]}... from simulated quarantine.",
         )
     return {"sha256": clean_hash, "removed": removed}
+

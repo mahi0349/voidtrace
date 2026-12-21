@@ -106,7 +106,7 @@ MACRO AVG          5             100.0%   100.0%   100.0%
 
 ## API Contract
 `GET /api/health` · `POST /api/simulate/start` · `POST /api/simulate/stop` · `GET /api/simulate/status` · `GET /api/events` · `GET /api/alerts` · `GET /api/alerts/{id}` · `POST /api/alerts/{id}/block` · `POST /api/alerts/{id}/resolve` · `GET /api/blocklist` · `DELETE /api/blocklist/{ip}` · `GET /api/stats` · `GET /api/audit` · `GET/POST /api/settings/auto-block` · `POST /api/reset` · `WS /ws/stream`.
-
+  
 ## Limitations
 - **Synthetic telemetry only**: Real-world encrypted traffic, NAT, and noisy background scanners require retraining the `IsolationForest` baseline on representative lab/org traffic.
 - **Single-process SQLite & in-memory state**: Sliding windows, rate limiter, and Gemini cache live in process memory; scaling horizontally requires externalizing state.

@@ -193,3 +193,4 @@ def scan_staging_directory(quarantined_hashes: set[str] | None = None) -> list[d
             )
     results.sort(key=lambda r: r["risk_score"], reverse=True)
     return results
+
