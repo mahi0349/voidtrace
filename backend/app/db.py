@@ -155,6 +155,18 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_alert_notes_alert_id ON alert_notes(alert_id)"
         )
 
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quarantine (
+                sha256 TEXT PRIMARY KEY,
+                filename TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                quarantined_at TEXT NOT NULL
+            )
+            """
+        )
+
         # Helpful indexes for dashboard queries
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp DESC)"
@@ -459,12 +471,13 @@ def get_audit_logs(limit: int = 200) -> list[AuditLogEntry]:
 
 
 def reset_all_tables() -> None:
-    """Clear events, alerts, blocklist, alert_notes, and audit_log for a fresh demo run."""
+    """Clear events, alerts, blocklist, alert_notes, quarantine, and audit_log."""
     with get_connection() as conn:
         conn.execute("DELETE FROM events")
         conn.execute("DELETE FROM alerts")
         conn.execute("DELETE FROM blocklist")
         conn.execute("DELETE FROM alert_notes")
+        conn.execute("DELETE FROM quarantine")
         conn.execute("DELETE FROM audit_log")
 
 
@@ -522,6 +535,53 @@ def get_allowlist() -> list[dict]:
     return [dict(row) for row in rows]
 
 
+def add_to_quarantine(sha256: str, filename: str, reason: str, risk_score: int) -> dict:
+    """Record a simulated quarantined artifact in SQLite."""
+    entry = {
+        "sha256": sha256,
+        "filename": filename,
+        "reason": reason,
+        "risk_score": int(risk_score),
+        "quarantined_at": _utc_now_iso(),
+    }
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO quarantine (sha256, filename, reason, risk_score, quarantined_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (entry["sha256"], entry["filename"], entry["reason"], entry["risk_score"], entry["quarantined_at"]),
+        )
+    return entry
+
+
+def get_quarantine() -> list[dict]:
+    """Return all simulated quarantined files ordered newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT sha256, filename, reason, risk_score, quarantined_at
+            FROM quarantine
+            ORDER BY quarantined_at DESC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def remove_from_quarantine(sha256: str) -> bool:
+    """Remove an artifact from the simulated quarantine vault."""
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM quarantine WHERE sha256 = ?", (sha256,))
+        return cursor.rowcount > 0
+
+
+def get_quarantined_hashes() -> set[str]:
+    """Return set of SHA-256 hashes currently in simulated quarantine."""
+    with get_connection() as conn:
+        rows = conn.execute("SELECT sha256 FROM quarantine").fetchall()
+    return {row["sha256"] for row in rows}
+
+
 def remove_from_allowlist(ip: str) -> bool:
     """Remove an IP from the allowlist; return True if it existed."""
     with get_connection() as conn:
@@ -562,6 +622,53 @@ def get_alert_notes(alert_id: str) -> list[dict]:
             (alert_id,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def add_to_quarantine(sha256: str, filename: str, reason: str, risk_score: int) -> dict:
+    """Record a simulated quarantined artifact in SQLite."""
+    entry = {
+        "sha256": sha256,
+        "filename": filename,
+        "reason": reason,
+        "risk_score": int(risk_score),
+        "quarantined_at": _utc_now_iso(),
+    }
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO quarantine (sha256, filename, reason, risk_score, quarantined_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (entry["sha256"], entry["filename"], entry["reason"], entry["risk_score"], entry["quarantined_at"]),
+        )
+    return entry
+
+
+def get_quarantine() -> list[dict]:
+    """Return all simulated quarantined files ordered newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT sha256, filename, reason, risk_score, quarantined_at
+            FROM quarantine
+            ORDER BY quarantined_at DESC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def remove_from_quarantine(sha256: str) -> bool:
+    """Remove an artifact from the simulated quarantine vault."""
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM quarantine WHERE sha256 = ?", (sha256,))
+        return cursor.rowcount > 0
+
+
+def get_quarantined_hashes() -> set[str]:
+    """Return set of SHA-256 hashes currently in simulated quarantine."""
+    with get_connection() as conn:
+        rows = conn.execute("SELECT sha256 FROM quarantine").fetchall()
+    return {row["sha256"] for row in rows}
 
 
 def get_stats_data() -> StatsResponse:
@@ -637,6 +744,31 @@ def get_stats_data() -> StatsResponse:
             for row in reversed(epm_rows)
         ]
 
+        # Compute dynamic Network Security Posture Score (starts at 100, recovers on block/resolve)
+        active_sev = {"low": 0, "medium": 0, "high": 0, "critical": 0}
+        for row in conn.execute(
+            "SELECT severity, COUNT(*) AS cnt FROM alerts "
+            "WHERE status IN ('open', 'investigating') GROUP BY severity"
+        ).fetchall():
+            if row["severity"] in active_sev:
+                active_sev[row["severity"]] = int(row["cnt"])
+
+        penalty = (
+            active_sev["critical"] * 20
+            + active_sev["high"] * 12
+            + active_sev["medium"] * 5
+            + active_sev["low"] * 2
+        )
+        posture_score = max(0, min(100, 100 - penalty))
+        if posture_score >= 85:
+            posture_status = "healthy"
+        elif posture_score >= 60:
+            posture_status = "guarded"
+        elif posture_score >= 35:
+            posture_status = "degraded"
+        else:
+            posture_status = "critical"
+
     return StatsResponse(
         total_events=total_events,
         total_alerts=total_alerts,
@@ -647,4 +779,6 @@ def get_stats_data() -> StatsResponse:
         top_sources=top_sources,
         risk_timeline=risk_timeline,
         events_per_minute=events_per_minute,
+        posture_score=posture_score,
+        posture_status=posture_status,
     )

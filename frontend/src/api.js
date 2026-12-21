@@ -178,6 +178,39 @@ export function updateRuleSettings(overrides) {
   });
 }
 
+/** POST /api/scanner/scan-staging */
+export function scanStagingStorage() {
+  return request('/api/scanner/scan-staging', { method: 'POST' });
+}
+
+/** POST /api/scanner/scan-upload */
+export function scanUploadedFile(filename, contentBase64) {
+  return request('/api/scanner/scan-upload', {
+    method: 'POST',
+    body: JSON.stringify({ filename, content_base64: contentBase64 }),
+  });
+}
+
+/** GET /api/scanner/quarantine */
+export function getQuarantine() {
+  return request('/api/scanner/quarantine');
+}
+
+/** POST /api/scanner/quarantine */
+export function quarantineArtifact({ sha256, filename, reason, risk_score }) {
+  return request('/api/scanner/quarantine', {
+    method: 'POST',
+    body: JSON.stringify({ sha256, filename, reason, risk_score }),
+  });
+}
+
+/** DELETE /api/scanner/quarantine/{sha256} */
+export function restoreQuarantine(sha256) {
+  return request(`/api/scanner/quarantine/${encodeURIComponent(sha256)}`, {
+    method: 'DELETE',
+  });
+}
+
 /** GET /api/blocklist */
 export function getBlocklist() {
   return request('/api/blocklist');

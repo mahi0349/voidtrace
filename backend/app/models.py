@@ -124,6 +124,8 @@ class StatsResponse(BaseModel):
     top_sources: list[TopSource] = Field(default_factory=list)
     risk_timeline: list[RiskTimelinePoint] = Field(default_factory=list)
     events_per_minute: list[dict] = Field(default_factory=list)
+    posture_score: int = Field(default=100, ge=0, le=100)
+    posture_status: str = "healthy"
 
 
 class HealthResponse(BaseModel):

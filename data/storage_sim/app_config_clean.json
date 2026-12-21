@@ -1,0 +1,6 @@
+{
+  "service": "voidtrace-demo",
+  "mode": "simulation",
+  "retention_days": 30,
+  "telemetry_enabled": true
+}

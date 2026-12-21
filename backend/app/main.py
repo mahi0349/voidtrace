@@ -14,7 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
 from app.detection import init_detection
-from app.routers import alerts, audit, blocklist, events, health, incidents, settings, simulate, stats
+from app.routers import alerts, audit, blocklist, events, health, incidents, scanner, settings, simulate, stats
+from app.scanner import ensure_staging_dir
 from app.simulator import assert_safe_ip_pools, simulator
 from app.stream import ws_manager
 
@@ -32,6 +33,7 @@ async def lifespan(_: FastAPI):
     assert_safe_ip_pools()
     logger.info("Safety assertion passed: simulator IP pools are strictly private/TEST-NET.")
     init_db()
+    ensure_staging_dir()
     init_detection()
     yield
     await simulator.stop()
@@ -73,6 +75,7 @@ app.include_router(stats.router)
 app.include_router(audit.router)
 app.include_router(settings.router)
 app.include_router(incidents.router)
+app.include_router(scanner.router)
 
 
 @app.websocket("/ws/stream")
