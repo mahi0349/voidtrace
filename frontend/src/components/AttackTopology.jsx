@@ -12,7 +12,12 @@ const CORE_ASSETS = [
 const ASSET_MAP = new Map(CORE_ASSETS.map((a) => [a.ip, a]));
 const SHIELD_HUB = { x: 390, y: 155 };
 
-const AttackTopology = memo(function AttackTopology({ events, alerts }) {
+const AttackTopology = memo(function AttackTopology({
+  events,
+  alerts,
+  onSelectSource,
+  onSelectAsset,
+}) {
   const { sources, edges, blockedIps } = useMemo(() => {
     const blocked = new Set();
     const edgeMap = new Map();
@@ -111,7 +116,7 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
             Threat Vector Topology
           </h2>
           <p className="text-xs font-mono text-slate-400 mt-0.5">
-            External sources → VoidTrace inspection core → protected LAN assets
+            External sources → VoidTrace inspection core → protected LAN assets (click any node to inspect)
           </p>
         </div>
 
@@ -290,7 +295,21 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
           {CORE_ASSETS.map((asset) => {
             const isTargeted = activeDsts.has(asset.ip);
             return (
-              <g key={asset.ip} transform={`translate(${asset.x}, ${asset.y})`}>
+              <g
+                key={asset.ip}
+                transform={`translate(${asset.x}, ${asset.y})`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Filter telemetry for ${asset.label} (${asset.ip})`}
+                onClick={() => onSelectAsset && onSelectAsset(asset.ip)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (onSelectAsset) onSelectAsset(asset.ip);
+                  }
+                }}
+                className="cursor-pointer group"
+              >
                 <rect
                   x="-28"
                   y="-17"
@@ -301,7 +320,7 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
                   stroke={isTargeted ? '#22d3ee' : 'rgba(56,189,248,0.32)'}
                   strokeWidth={isTargeted ? '1.6' : '1.1'}
                 />
-                <text y="-2" textAnchor="middle" className="fill-slate-100 font-mono text-[10px] font-bold">
+                <text y="-2" textAnchor="middle" className="fill-slate-100 group-hover:fill-cyan-300 font-mono text-[10px] font-bold">
                   {asset.label}
                 </text>
                 <text y="10" textAnchor="middle" className="fill-cyan-300/75 font-mono text-[8px]">
@@ -323,7 +342,21 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
               const isBlocked = blockedIps.has(src.ip);
               const accent = isBlocked ? '#34d399' : style.hex;
               return (
-                <g key={src.ip} transform={`translate(${pos.x}, ${pos.y})`}>
+                <g
+                  key={src.ip}
+                  transform={`translate(${pos.x}, ${pos.y})`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Inspect alerts from ${src.ip}`}
+                  onClick={() => onSelectSource && onSelectSource(src.ip)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (onSelectSource) onSelectSource(src.ip);
+                    }
+                  }}
+                  className="cursor-pointer group"
+                >
                   <rect
                     x="-78"
                     y="-15"
@@ -336,7 +369,7 @@ const AttackTopology = memo(function AttackTopology({ events, alerts }) {
                     strokeOpacity={isBlocked ? 0.65 : 0.9}
                   />
                   <circle cx="-63" cy="0" r="3.5" fill={accent} />
-                  <text x="-53" y="3.5" className="fill-slate-100 font-mono text-[10px] font-semibold">
+                  <text x="-53" y="3.5" className="fill-slate-100 group-hover:fill-cyan-200 font-mono text-[10px] font-semibold">
                     {src.ip}
                   </text>
                   <text x="58" y="3.5" textAnchor="end" className="fill-slate-400 font-mono text-[8.5px]">

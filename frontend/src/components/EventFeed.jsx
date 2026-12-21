@@ -11,7 +11,13 @@ function downloadBlob(content, filename, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
+const EventFeed = memo(function EventFeed({
+  events,
+  paused,
+  onTogglePause,
+  externalFilter = '',
+  onClearExternalFilter,
+}) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -19,6 +25,9 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (events || []).filter((ev) => {
+      if (externalFilter && ev.src_ip !== externalFilter && ev.dst_ip !== externalFilter) {
+        return false;
+      }
       if (statusFilter && ev.status !== statusFilter) return false;
       if (typeFilter && ev.event_type !== typeFilter) return false;
       if (q) {
@@ -27,7 +36,7 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
       }
       return true;
     });
-  }, [events, query, statusFilter, typeFilter]);
+  }, [events, query, statusFilter, typeFilter, externalFilter]);
 
   const handleExportJson = () => {
     downloadBlob(
@@ -102,6 +111,15 @@ const EventFeed = memo(function EventFeed({ events, paused, onTogglePause }) {
 
       {/* Search & Filter Toolbar */}
       <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-800/70 bg-[#050b16]/70 px-4 py-2.5">
+        {externalFilter && (
+          <button
+            type="button"
+            onClick={onClearExternalFilter}
+            className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 text-xs font-mono text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+          >
+            Host: {externalFilter} ✕
+          </button>
+        )}
         <input
           type="search"
           aria-label="Search events by IP, port, or payload"

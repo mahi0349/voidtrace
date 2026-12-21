@@ -33,6 +33,9 @@ import IncidentsPanel from './components/IncidentsPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import AttackTopology from './components/AttackTopology.jsx';
 import ToastNotifications, { playAlertChime } from './components/ToastNotifications.jsx';
+import JsonlReplay from './components/JsonlReplay.jsx';
+import MitreMatrix from './components/MitreMatrix.jsx';
+import CommandPalette from './components/CommandPalette.jsx';
 
 const MAX_FEED_EVENTS = 100;
 const BATCH_FLUSH_MS = 250;
@@ -131,6 +134,8 @@ export default function App() {
   const [clock, setClock] = useState(() => new Date());
   const [toasts, setToasts] = useState([]);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [telemetryFilterIp, setTelemetryFilterIp] = useState('');
 
   const eventQueueRef = useRef([]);
   const alertQueueRef = useRef([]);
@@ -160,6 +165,18 @@ export default function App() {
     const onHashChange = () => setActivePage(readPageFromHash());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Global Ctrl+K / Cmd+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   // Live clock
@@ -533,6 +550,28 @@ export default function App() {
     }
   };
 
+  const handleSelectTopologySource = useCallback(
+    (ip) => {
+      const match = alerts.find((a) => a.src_ip === ip);
+      if (match) {
+        navigateTo('alerts');
+        handleSelectAlert(match);
+      } else {
+        setTelemetryFilterIp(ip);
+        navigateTo('telemetry');
+      }
+    },
+    [alerts, navigateTo],
+  );
+
+  const handleSelectTopologyAsset = useCallback(
+    (ip) => {
+      setTelemetryFilterIp(ip);
+      navigateTo('telemetry');
+    },
+    [navigateTo],
+  );
+
   const backendOk = health?.status === 'ok';
   const wsConnected = wsStatus === 'open';
   const openAlertCount = alerts.filter((a) => a.status === 'open' || a.status === 'investigating').length;
@@ -631,6 +670,16 @@ export default function App() {
                 ▶ Run Demo
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              title="Open Quick Command Palette (Ctrl+K)"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-700/60 bg-[#080f1d]/90 px-3 py-1.5 font-mono text-xs text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200 transition-colors cursor-pointer"
+            >
+              <span>Search</span>
+              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">Ctrl+K</kbd>
+            </button>
 
             <button
               type="button"
@@ -738,27 +787,43 @@ export default function App() {
               onToggleAutoBlock={handleToggleAutoBlock}
             />
             <KpiCards stats={stats} alerts={alerts} loading={loading} />
-            <AttackTopology events={events} alerts={alerts} />
+            <AttackTopology
+              events={events}
+              alerts={alerts}
+              onSelectSource={handleSelectTopologySource}
+              onSelectAsset={handleSelectTopologyAsset}
+            />
             <Charts stats={stats} />
           </div>
         )}
 
         {activePage === 'alerts' && (
-          <AlertsTable
-            alerts={alerts}
-            newAlertIds={newAlertIds}
-            selectedAlertId={selectedAlert?.id}
-            onSelectAlert={handleSelectAlert}
-          />
+          <div className="space-y-5">
+            <MitreMatrix alerts={alerts} onSelectAlert={handleSelectAlert} />
+            <AlertsTable
+              alerts={alerts}
+              newAlertIds={newAlertIds}
+              selectedAlertId={selectedAlert?.id}
+              onSelectAlert={handleSelectAlert}
+            />
+          </div>
         )}
 
         {activePage === 'telemetry' && (
           <div className="space-y-5">
-            <AttackTopology events={events} alerts={alerts} />
+            <AttackTopology
+              events={events}
+              alerts={alerts}
+              onSelectSource={handleSelectTopologySource}
+              onSelectAsset={handleSelectTopologyAsset}
+            />
+            <JsonlReplay onReplayed={refreshAll} />
             <EventFeed
               events={events}
               paused={feedPaused}
               onTogglePause={() => setFeedPaused((p) => !p)}
+              externalFilter={telemetryFilterIp}
+              onClearExternalFilter={() => setTelemetryFilterIp('')}
             />
           </div>
         )}
@@ -819,6 +884,23 @@ export default function App() {
           handleSelectAlert(toastAlert);
         }}
         onDismiss={(tid) => setToasts((prev) => prev.filter((t) => t.toastId !== tid))}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        pages={PAGES}
+        alerts={alerts}
+        simRunning={Boolean(simStatus?.running)}
+        onNavigate={navigateTo}
+        onRunDemo={() => handleStartSim('mixed', 4)}
+        onStopSim={handleStopSim}
+        onReset={handleResetDemo}
+        onToggleSound={() => setSoundEnabled((s) => !s)}
+        onInspectAlert={(a) => {
+          navigateTo('alerts');
+          handleSelectAlert(a);
+        }}
       />
     </div>
   );

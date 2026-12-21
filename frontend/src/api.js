@@ -61,6 +61,14 @@ export function getEvents(limit = 100) {
   return request(`/api/events?limit=${encodeURIComponent(limit)}`);
 }
 
+/** POST /api/events/ingest */
+export function ingestEvents(events) {
+  return request('/api/events/ingest', {
+    method: 'POST',
+    body: JSON.stringify({ events }),
+  });
+}
+
 /** GET /api/alerts?severity=&status=&limit= */
 export function getAlerts({ severity = '', status = '', limit = 100 } = {}) {
   const params = new URLSearchParams();
